@@ -231,7 +231,7 @@
 
   <div class="app-shell">
     <!-- ヘッダー -->
-    <header class="sticky top-0 z-40 px-3 py-2.5 bg-[#070b1a]/88 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2">
+    <header class="sticky top-0 z-40 px-3 py-2.5 bg-[#070b1a]/90 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2">
       <button id="hdr-home-btn" class="flex items-center gap-2 text-left">
         <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-neon-cyan via-neon-purple to-neon-pink flex items-center justify-center shadow-lg">📸</span>
         <div class="leading-tight">
@@ -452,7 +452,7 @@
           <div class="relative w-full aspect-[4/3] max-h-[30vh] rounded-2xl overflow-hidden bg-slate-900 border border-white/15">
             <img id="multi-img" src="" alt="早押し画像" class="w-full h-full object-contain" />
             <!-- 正解発表オーバーレイ -->
-            <div id="multi-reveal-overlay" class="hidden absolute inset-0 bg-black/72 backdrop-blur-sm flex flex-col items-center justify-center p-3 text-center">
+            <div id="multi-reveal-overlay" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-3 text-center">
               <div id="multi-rev-title" class="text-lg font-black text-white mb-1">結果</div>
               <div id="multi-rev-ans" class="text-sm font-black text-neon-gold mb-2">正解：----</div>
               <button id="btn-multi-next" class="hidden arcade-btn btn-cyan px-5 py-2 rounded-xl text-xs font-black">次の問題へ →</button>
@@ -675,8 +675,20 @@
     window.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
 
     // =========================================================================
-    // 3. Firebase 初期化（環境変数 __firebase_config 対応）
+    // 3. Firebase 初期化（★ここだけ自分のプロジェクトの値に書き換える★）
     // =========================================================================
+    // Firebaseコンソール →「プロジェクトの設定」→「マイアプリ（Web）」の
+    // firebaseConfig の { ... } の中身にそのまま差し替えてください。
+    const firebaseConfig = {
+      apiKey: "AIzaSyAP3p5rkmFpZ_q8jGrwJKygf3SY1E0-Wqk",
+      authDomain: "shion-quiz.firebaseapp.com",
+      projectId: "shion-quiz",
+      storageBucket: "shion-quiz.firebasestorage.app",
+      messagingSenderId: "1080883616253",
+      appId: "1:1080883616253:web:92f204146cdd719b7b2194",
+      measurementId: "G-GBQ2K860XT"
+    };
+
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'shion-quiz-app';
     let db = null, auth = null, currentUser = null;
     let isOnline = false;
@@ -688,8 +700,18 @@
 
     async function initFirebase() {
       try {
-        if (typeof __firebase_config === 'undefined') throw new Error('no-config');
-        const cfg = JSON.parse(__firebase_config);
+        let cfg = null;
+        if (typeof __firebase_config !== 'undefined') {
+          cfg = JSON.parse(__firebase_config);
+        } else if (
+          firebaseConfig.apiKey &&
+          !firebaseConfig.apiKey.includes('ここに') &&
+          !firebaseConfig.projectId.includes('あなたの')
+        ) {
+          cfg = firebaseConfig;
+        }
+        if (!cfg) throw new Error('firebaseConfigが未設定です');
+
         const app = initializeApp(cfg);
         auth = getAuth(app);
         db = getFirestore(app);
@@ -1348,9 +1370,11 @@
             if (tp.mistakes >= 5) tp.disqualified = true;
             const attempted = [...new Set([...r.attemptedIds, playerId])];
             const nextIdx = r.activeBuzzIndex + 1;
-            const aliveCount = players.filter(x => !x.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(x.id))).length;
+            const remainingEligible = players.filter(
+              x => !x.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(x.id)) && !attempted.includes(x.id)
+            ).length;
 
-            if (nextIdx >= 3 || attempted.length >= aliveCount || (nextIdx >= r.buzzQueue.length && r.buzzQueue.length >= aliveCount)) {
+            if (nextIdx >= 3 || remainingEligible === 0) {
               tx.update(ref, {
                 players,
                 attemptedIds: attempted,
@@ -1541,7 +1565,7 @@
 
     el('btn-giant-buzzer').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (!el('btn-giant-buzzer').disabled) tryBuzz(currentUser.uid);
+      if (!el('btn-giant-buzzer').disabled && currentUser) tryBuzz(currentUser.uid);
     });
 
     el('btn-multi-next').addEventListener('click', () => { if (roomData) startNewRound(roomData, false); });
@@ -1567,11 +1591,15 @@
       startNewRound(roomData, true);
     });
 
-    el('btn-copy-code').addEventListener('click', () => {
+    el('btn-copy-code').addEventListener('click', async () => {
       const url = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
-      const ta = document.createElement('textarea');
-      ta.value = url; document.body.appendChild(ta); ta.select();
-      document.execCommand('copy'); ta.remove();
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = url; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+      }
       toast('招待リンクをコピーしました！', 'ok');
     });
 
