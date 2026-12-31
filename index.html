@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>これはいつのしおん？ | スマホ早押し画像クイズ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: M PLUS Rounded 1c -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <!-- QR Code Generator (軽量CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { rounded: ['"M PLUS Rounded 1c"', 'sans-serif'] },
+          colors: {
+            navy: { 950: '#070b1a', 900: '#0d132b', 800: '#161f42' },
+            neon: {
+              cyan: '#00f2ff',
+              pink: '#ff2e97',
+              gold: '#ffd700',
+              purple: '#a855f7',
+              lime: '#22c55e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-dark: #070b1a;
+      --neon-cyan: #00f2ff;
+      --neon-pink: #ff2e97;
+      --neon-gold: #ffd700;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      overscroll-behavior: none;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(0, 242, 255, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 88% 10%, rgba(255, 46, 151, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 50% 92%, rgba(255, 215, 0, 0.08) 0%, transparent 45%),
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+    }
+
+    /* スマホ中央フィット・PCでも美しく表示 */
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    }
+
+    .glass-card {
+      background: rgba(18, 26, 56, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-cyan {
+      border-color: rgba(0, 242, 255, 0.5);
+      box-shadow: 0 0 22px rgba(0, 242, 255, 0.18), 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .glass-pink {
+      border-color: rgba(255, 46, 151, 0.55);
+      box-shadow: 0 0 22px rgba(255, 46, 151, 0.2), 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .glass-gold {
+      border-color: rgba(255, 215, 0, 0.55);
+      box-shadow: 0 0 24px rgba(255, 215, 0, 0.2), 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .text-glow-cyan { text-shadow: 0 0 10px rgba(0, 242, 255, 0.8), 0 0 22px rgba(0, 242, 255, 0.4); }
+    .text-glow-pink { text-shadow: 0 0 10px rgba(255, 46, 151, 0.85), 0 0 24px rgba(255, 46, 151, 0.45); }
+    .text-glow-gold { text-shadow: 0 0 10px rgba(255, 215, 0, 0.85), 0 0 24px rgba(255, 215, 0, 0.45); }
+
+    /* アーケード立体ボタン */
+    .arcade-btn {
+      position: relative;
+      transition: transform 0.08s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .arcade-btn:active:not(:disabled) {
+      transform: translateY(4px) scale(0.98);
+    }
+    .arcade-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, #00f2ff 0%, #0099ff 100%);
+      color: #051324;
+      box-shadow: 0 5px 0 #005b99, 0 0 18px rgba(0, 242, 255, 0.42);
+    }
+    .btn-pink {
+      background: linear-gradient(135deg, #ff3e9d 0%, #c800ff 100%);
+      color: #fff;
+      box-shadow: 0 5px 0 #6e008f, 0 0 18px rgba(255, 46, 151, 0.45);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #ffe047 0%, #ff9500 100%);
+      color: #261200;
+      box-shadow: 0 5px 0 #a35200, 0 0 18px rgba(255, 215, 0, 0.42);
+    }
+
+    /* 超大型 早押しボタン */
+    .giant-buzzer {
+      background: radial-gradient(circle at 35% 30%, #ff6eb4 0%, #ff1e6e 48%, #a60058 100%);
+      border: 4px solid #ffd1e6;
+      box-shadow: 0 10px 0 #5e0032, 0 0 32px rgba(255, 30, 110, 0.65), inset 0 4px 12px rgba(255,255,255,0.45);
+      transition: transform 0.06s ease, box-shadow 0.08s ease;
+    }
+    .giant-buzzer:active:not(:disabled) {
+      transform: translateY(8px) scale(0.97);
+      box-shadow: 0 2px 0 #5e0032, 0 0 18px rgba(255, 30, 110, 0.85), inset 0 4px 10px rgba(0,0,0,0.25);
+    }
+    .giant-buzzer:disabled {
+      background: linear-gradient(145deg, #334155, #1e293b);
+      border-color: #475569;
+      box-shadow: 0 4px 0 #0f172a;
+      color: #94a3b8;
+    }
+
+    /* フローティングスコア */
+    @keyframes floatScore {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -18px) scale(1.18); }
+      80% { opacity: 1; transform: translate(-50%, -44px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -68px) scale(0.92); }
+    }
+    .float-score {
+      position: fixed;
+      left: 50%;
+      top: 38%;
+      z-index: 999;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: 2.3rem;
+      animation: floatScore 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* サドンデス点滅 */
+    @keyframes suddenPulse {
+      0%, 100% { box-shadow: inset 0 0 0 0 rgba(255, 30, 66, 0), 0 0 18px rgba(255, 30, 66, 0.45); }
+      50% { box-shadow: inset 0 0 36px rgba(255, 30, 66, 0.35), 0 0 36px rgba(255, 30, 66, 0.9); }
+    }
+    .sudden-active {
+      animation: suddenPulse 1s infinite ease-in-out;
+      border-color: #ff2a55 !important;
+    }
+
+    /* 下部ナビ */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 520px;
+      background: rgba(10, 15, 36, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 50;
+    }
+
+    .nav-btn.active {
+      color: #00f2ff;
+    }
+    .nav-btn.active .nav-dot {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- トースト通知 -->
+  <div id="toast-box" class="fixed top-14 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-[440px] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- モーダル（QRコード・問題編集・確認） -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-content" class="glass-card glass-cyan rounded-3xl p-5 w-full max-w-[380px] text-center"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-40 px-3 py-2.5 bg-[#070b1a]/88 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2">
+      <button id="hdr-home-btn" class="flex items-center gap-2 text-left">
+        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-neon-cyan via-neon-purple to-neon-pink flex items-center justify-center shadow-lg">📸</span>
+        <div class="leading-tight">
+          <div class="text-sm font-black text-white">これはいつの<span class="text-neon-cyan text-glow-cyan">しおん</span>？</div>
+          <div id="hdr-status" class="text-[10px] font-bold text-slate-400 flex items-center gap-1">
+            <span id="db-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span id="db-label">接続中...</span>
+          </div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btn-sound" class="px-2.5 py-1.5 rounded-full glass-card text-xs font-black flex items-center gap-1">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-text">ON</span>
+        </button>
+        <button id="btn-leave-room" class="hidden px-2.5 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-200 text-xs font-black">
+          退出
+        </button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 px-3 py-3 flex flex-col">
+      <!-- ================= 1. ホーム画面 ================= -->
+      <section id="screen-home" class="screen active space-y-3">
+        <!-- タイトル＆ニックネーム -->
+        <div class="glass-card glass-cyan rounded-3xl p-4 text-center">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-neon-cyan/40 text-neon-cyan text-[11px] font-black mb-2">
+            <span>★ ON AIR ★</span>
+            <span id="home-week-badge">----</span>
+          </div>
+          <h1 class="text-3xl font-black tracking-tight mb-1">
+            これはいつの<span class="text-neon-pink text-glow-pink">しおん？</span>
+          </h1>
+          <p class="text-xs font-bold text-slate-300 mb-3">
+            スマホ対応・みんなでリアルタイム早押し画像クイズ！
+          </p>
+
+          <!-- ニックネーム入力 -->
+          <div class="bg-black/35 rounded-2xl p-2.5 border border-white/10 flex items-center gap-2">
+            <span class="text-xs font-black text-neon-cyan shrink-0 pl-1">なまえ</span>
+            <input id="input-nickname" type="text" maxlength="10" placeholder="例：しおん推し"
+              class="w-full bg-transparent text-white font-black text-sm focus:outline-none placeholder:text-slate-500" />
+            <span class="text-[10px] font-bold text-slate-400 shrink-0">自動保存</span>
+          </div>
+        </div>
+
+        <!-- モード選択ボタン（親指で押しやすい大型） -->
+        <button id="btn-start-solo" class="arcade-btn btn-cyan w-full rounded-2xl px-4 py-4 flex items-center justify-between min-h-[76px]">
+          <div class="flex items-center gap-3 text-left">
+            <span class="text-3xl">🔥</span>
+            <div>
+              <div class="text-lg font-black leading-tight">1人でスコアアタック</div>
+              <div class="text-[11px] font-extrabold opacity-80">正解+10pt / 3回ミスで終了・週間ランキング</div>
+            </div>
+          </div>
+          <span class="text-xl font-black">›</span>
+        </button>
+
+        <!-- みんなで早押し（部屋をつくる / 部屋に入る） -->
+        <div class="glass-card glass-pink rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl">⚡</span>
+              <div>
+                <div class="text-base font-black text-white leading-tight">みんなで早押し対戦</div>
+                <div class="text-[11px] font-bold text-pink-200/80">最大4台リアルタイム・80pt先取</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-neon-pink/25 border border-neon-pink/50 text-[10px] font-black text-pink-200">LIVE</span>
+          </div>
+
+          <button id="btn-create-room" class="arcade-btn btn-pink w-full rounded-2xl py-3.5 font-black text-base min-h-[56px]">
+            🏠 部屋をつくる（ホスト）
+          </button>
+
+          <div class="flex gap-2">
+            <input id="input-room-code" type="text" maxlength="4" placeholder="4文字コード"
+              class="w-36 px-3 py-3 rounded-xl bg-slate-900/90 border-2 border-white/20 focus:border-neon-pink focus:outline-none text-center font-black text-base tracking-[0.25em] uppercase text-white placeholder:tracking-normal placeholder:text-xs" />
+            <button id="btn-join-room" class="arcade-btn btn-gold flex-1 rounded-xl py-3 font-black text-sm min-h-[54px]">
+              🚪 部屋に入る
+            </button>
+          </div>
+        </div>
+
+        <!-- 現在の問題数・週間ミニランキング -->
+        <div class="glass-card rounded-2xl p-3 flex items-center justify-between text-xs font-bold">
+          <span>登録問題：<b id="home-q-count" class="text-neon-gold text-sm">10</b> 問（プリセット込）</span>
+          <span id="home-reset-timer" class="text-slate-300">リセットまで --</span>
+        </div>
+      </section>
+
+      <!-- ================= 2. 1人プレイ画面 ================= -->
+      <section id="screen-solo" class="screen space-y-2.5">
+        <div class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div>
+              <div class="text-[10px] font-bold text-slate-400">SCORE</div>
+              <div id="solo-score" class="text-2xl font-black text-neon-gold text-glow-gold leading-none">0<span class="text-xs ml-0.5">pt</span></div>
+            </div>
+            <div class="h-7 w-px bg-white/15"></div>
+            <div>
+              <div class="text-[10px] font-bold text-slate-400">COMBO</div>
+              <div id="solo-combo" class="text-lg font-black text-neon-cyan leading-none">0</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-slate-400">MISS</div>
+            <div id="solo-lives" class="text-lg font-black tracking-widest leading-none">○○○</div>
+          </div>
+        </div>
+
+        <div class="glass-card glass-cyan rounded-3xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span id="solo-q-num" class="px-2.5 py-0.5 rounded-full bg-neon-cyan/20 border border-neon-cyan/50 text-neon-cyan text-xs font-black">Q.1</span>
+            <span class="text-xs font-bold text-slate-300">これはいつのしおん？</span>
+          </div>
+
+          <div class="relative w-full aspect-[4/3] max-h-[34vh] rounded-2xl overflow-hidden bg-slate-900 border-2 border-white/15 mb-3">
+            <img id="solo-img" src="" alt="クイズ画像" class="w-full h-full object-contain" />
+            <div id="solo-overlay" class="hidden absolute inset-0 bg-black/65 backdrop-blur-sm flex flex-col items-center justify-center p-3 text-center">
+              <div id="solo-ov-icon" class="text-5xl mb-1">⭕</div>
+              <div id="solo-ov-title" class="text-xl font-black text-white">正解！ +10pt</div>
+              <div id="solo-ov-ans" class="text-xs font-bold text-neon-gold mt-1"></div>
+            </div>
+          </div>
+
+          <div id="solo-choices" class="grid grid-cols-1 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- ================= 3. 1人プレイ結果 ================= -->
+      <section id="screen-solo-result" class="screen">
+        <div class="glass-card glass-gold rounded-3xl p-5 text-center space-y-4">
+          <div class="text-4xl">🏁</div>
+          <h2 class="text-2xl font-black text-white">ゲーム終了！</h2>
+          <div class="bg-black/40 rounded-2xl p-4 border border-white/10">
+            <div class="text-[11px] font-bold text-slate-400">最終スコア</div>
+            <div id="solo-res-score" class="text-5xl font-black text-neon-gold text-glow-gold my-1">0<span class="text-xl ml-1">pt</span></div>
+            <div class="text-xs font-bold text-neon-cyan">最高コンボ：<span id="solo-res-combo">0</span>連続</div>
+          </div>
+
+          <form id="solo-save-form" class="space-y-2.5">
+            <input id="solo-res-name" type="text" maxlength="10" required placeholder="ランキング登録名"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900 border-2 border-white/20 text-white font-black text-center focus:border-neon-gold focus:outline-none" />
+            <button id="btn-solo-save" type="submit" class="arcade-btn btn-gold w-full py-3.5 rounded-xl font-black text-base min-h-[54px]">
+              🏆 週間ランキングに登録
+            </button>
+          </form>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-solo-retry" class="arcade-btn btn-cyan py-3 rounded-xl font-black text-sm min-h-[50px]">🔄 もう一度</button>
+            <button id="btn-solo-to-rank" class="arcade-btn bg-white/10 border border-white/20 py-3 rounded-xl font-black text-sm text-white min-h-[50px]">🏆 順位を見る</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 4. 対戦ロビー画面 ================= -->
+      <section id="screen-lobby" class="screen space-y-3">
+        <div class="glass-card glass-pink rounded-3xl p-4 text-center">
+          <div class="text-[11px] font-bold text-pink-200 mb-1">ルームコード（4文字）</div>
+          <div id="lobby-code" class="text-4xl font-black tracking-[0.28em] text-neon-gold text-glow-gold mb-3">----</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-copy-code" class="arcade-btn bg-white/10 border border-white/20 py-2.5 rounded-xl text-xs font-black text-white">📋 招待リンクコピー</button>
+            <button id="btn-show-qr" class="arcade-btn bg-neon-cyan/20 border border-neon-cyan/50 py-2.5 rounded-xl text-xs font-black text-neon-cyan">📱 QRコード表示</button>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-3xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-black text-white">参加メンバー (<span id="lobby-count">1</span>/4)</span>
+            <span id="lobby-host-badge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/10 text-slate-300">待機中</span>
+          </div>
+          <div id="lobby-players" class="space-y-2"></div>
+
+          <!-- ホスト用CPU追加ボタン -->
+          <div id="lobby-cpu-controls" class="hidden pt-2 border-t border-white/10">
+            <div class="text-[11px] font-bold text-slate-300 mb-2">空き枠にCPUを追加（1人テストにも便利！）</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-diff="easy" class="btn-add-cpu arcade-btn bg-white/10 border border-white/20 py-2 rounded-xl text-xs font-black">+ CPU(弱)</button>
+              <button data-diff="normal" class="btn-add-cpu arcade-btn bg-white/10 border border-white/20 py-2 rounded-xl text-xs font-black">+ CPU(中)</button>
+              <button data-diff="hard" class="btn-add-cpu arcade-btn bg-white/10 border border-white/20 py-2 rounded-xl text-xs font-black">+ CPU(強)</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-lobby-start" class="arcade-btn btn-pink w-full py-4 rounded-2xl font-black text-lg min-h-[60px]">
+          🚀 バトル開始！
+        </button>
+        <div id="lobby-wait-msg" class="hidden text-center text-xs font-bold text-slate-300 py-2">
+          ホストが開始するまでお待ちください…
+        </div>
+      </section>
+
+      <!-- ================= 5. リアルタイム早押し対戦画面 ================= -->
+      <section id="screen-multi" class="screen space-y-2">
+        <!-- サドンデス警告 -->
+        <div id="sd-banner" class="hidden py-1.5 px-3 rounded-xl bg-gradient-to-r from-red-600 via-pink-600 to-red-600 border border-red-200 text-center text-xs font-black text-white animate-pulse">
+          🔥 1問先取サドンデス突入！ 🔥
+        </div>
+
+        <!-- スコアボード（最大4人コンパクト横並び） -->
+        <div id="multi-scoreboard" class="grid grid-cols-2 gap-1.5"></div>
+
+        <!-- 問題＆実況エリア -->
+        <div id="multi-arena" class="glass-card glass-pink rounded-3xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-1 text-[11px] font-black">
+            <span id="multi-q-badge" class="px-2 py-0.5 rounded-full bg-neon-pink/25 text-neon-pink border border-neon-pink/50">Q.1</span>
+            <span id="multi-status-text" class="text-white truncate">早押し受付中！</span>
+            <span id="multi-timer" class="hidden px-2 py-0.5 rounded-full bg-amber-500/25 text-neon-gold border border-amber-400/50">10s</span>
+          </div>
+
+          <!-- 先着順バッジ -->
+          <div id="multi-buzz-badges" class="flex flex-wrap gap-1 min-h-[20px]"></div>
+
+          <!-- 画像 -->
+          <div class="relative w-full aspect-[4/3] max-h-[30vh] rounded-2xl overflow-hidden bg-slate-900 border border-white/15">
+            <img id="multi-img" src="" alt="早押し画像" class="w-full h-full object-contain" />
+            <!-- 正解発表オーバーレイ -->
+            <div id="multi-reveal-overlay" class="hidden absolute inset-0 bg-black/72 backdrop-blur-sm flex flex-col items-center justify-center p-3 text-center">
+              <div id="multi-rev-title" class="text-lg font-black text-white mb-1">結果</div>
+              <div id="multi-rev-ans" class="text-sm font-black text-neon-gold mb-2">正解：----</div>
+              <button id="btn-multi-next" class="hidden arcade-btn btn-cyan px-5 py-2 rounded-xl text-xs font-black">次の問題へ →</button>
+              <div id="multi-next-hint" class="text-[10px] font-bold text-slate-300 mt-1">まもなく次の問題へ…</div>
+            </div>
+          </div>
+
+          <!-- 解答中の4択（自分のターンのみ表示） -->
+          <div id="multi-choices-area" class="hidden space-y-1.5"></div>
+        </div>
+
+        <!-- 超大型 早押しボタン（スマホ親指最適化） -->
+        <button id="btn-giant-buzzer" class="giant-buzzer w-full rounded-3xl py-5 min-h-[82px] font-black text-2xl text-white tracking-wider">
+          🚨 早押し！
+        </button>
+      </section>
+
+      <!-- ================= 6. 対戦結果・表彰画面 ================= -->
+      <section id="screen-multi-result" class="screen space-y-3">
+        <div class="glass-card glass-gold rounded-3xl p-5 text-center space-y-3">
+          <div class="text-5xl">👑</div>
+          <div class="text-[11px] font-black tracking-widest text-neon-gold">CHAMPION</div>
+          <h2 id="res-winner-name" class="text-3xl font-black text-white text-glow-gold">----</h2>
+          <div id="res-standings" class="space-y-2 text-left pt-2"></div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-2">
+            <button id="btn-multi-rematch" class="arcade-btn btn-pink py-3.5 rounded-xl font-black text-sm min-h-[54px]">🔥 同じメンバーで再戦</button>
+            <button id="btn-multi-back-lobby" class="arcade-btn bg-white/10 border border-white/20 py-3.5 rounded-xl font-black text-sm text-white min-h-[54px]">🏠 ロビーへ戻る</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 7. 問題管理タブ ================= -->
+      <section id="screen-questions" class="screen space-y-3">
+        <div class="glass-card glass-cyan rounded-3xl p-4 space-y-3">
+          <div>
+            <h2 class="text-base font-black text-white">➕ 問題を追加（全員のスマホに即反映）</h2>
+            <p class="text-[11px] font-bold text-slate-300">画像は自動で軽量圧縮（長辺480px以下・約30〜60KB）して保存されます。</p>
+          </div>
+          <form id="form-add-q" class="space-y-2.5">
+            <input id="input-q-file" type="file" accept="image/*" required
+              class="w-full text-xs text-slate-200 bg-slate-900/90 border border-white/20 rounded-xl p-2 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-black file:bg-neon-cyan file:text-slate-900" />
+            <div id="upload-preview-box" class="hidden flex items-center gap-3 bg-black/35 p-2 rounded-xl border border-white/10">
+              <img id="upload-preview-img" class="w-16 h-12 object-cover rounded-lg" />
+              <div class="text-[11px] font-bold text-emerald-300" id="upload-size-info">圧縮済み</div>
+            </div>
+            <input id="input-q-name" type="text" maxlength="25" required placeholder="画像の名前（正解ラベル）例：2025年夏・海"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-white/20 text-sm font-bold text-white focus:border-neon-cyan focus:outline-none" />
+            <button id="btn-save-q" type="submit" class="arcade-btn btn-gold w-full py-3 rounded-xl font-black text-sm min-h-[50px]">
+              ☁️ 共有データベースに保存
+            </button>
+          </form>
+        </div>
+
+        <div class="glass-card rounded-3xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-black text-white">登録問題（<span id="q-list-count" class="text-neon-gold">0</span>問）</span>
+            <span class="text-[10px] font-bold text-slate-400">最低4問以上でプレイ可</span>
+          </div>
+          <div id="q-list-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ================= 8. ランキングタブ ================= -->
+      <section id="screen-ranking" class="screen space-y-3">
+        <div class="glass-card glass-gold rounded-3xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-lg font-black text-neon-gold text-glow-gold">🏆 週間ランキング</h2>
+              <div class="text-[10px] font-bold text-slate-300">毎週月曜 0:00 JST リセット / TOP20</div>
+            </div>
+            <div id="rank-reset-badge" class="px-2.5 py-1.5 rounded-xl bg-black/40 border border-neon-gold/40 text-[10px] font-black text-neon-gold text-right">
+              --
+            </div>
+          </div>
+          <div id="rank-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ================= 9. ルール＆設定タブ ================= -->
+      <section id="screen-rules" class="screen space-y-3">
+        <div class="glass-card rounded-3xl p-4 space-y-3 text-xs font-bold text-slate-200 leading-relaxed">
+          <h2 class="text-base font-black text-neon-cyan">🔥 1人でスコアアタック</h2>
+          <ul class="list-disc pl-4 space-y-1">
+            <li>正解すると <b class="text-neon-gold">+10pt</b>（コンボ記録あり）</li>
+            <li>不正解でペナルティ+1、<b class="text-rose-400">3回ミスで終了</b></li>
+            <li>終了スコアを週間ランキング（毎週月曜0:00リセット）に登録</li>
+          </ul>
+          <hr class="border-white/10" />
+          <h2 class="text-base font-black text-neon-pink">⚡ みんなで早押し対戦（最大4人）</h2>
+          <ul class="list-disc pl-4 space-y-1">
+            <li>先着 <b class="text-white">3名</b> まで早押しで解答権を獲得</li>
+            <li>1番目正解：<b class="text-neon-gold">+20pt</b> ／ 2・3番目正解：<b class="text-neon-cyan">+10pt</b></li>
+            <li>1番目誤答：<b class="text-rose-400">-20pt</b> ／ 2・3番目誤答：<b class="text-rose-300">-10pt</b></li>
+            <li>誤答 <b class="text-rose-400">5回で失格</b>（以降早押し不可）</li>
+            <li><b class="text-neon-gold">80pt先取</b> で優勝！複数人同時到達時は <b>1問先取サドンデス</b></li>
+          </ul>
+          <hr class="border-white/10" />
+          <div class="text-[11px] text-slate-400">
+            ※ 将来アップデート予定：作問者ランキング、レート戦（Eloレーティング対応用フィールド設計済）
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 下部ナビゲーション（スマホ親指操作） -->
+    <nav class="bottom-nav grid grid-cols-4 text-[10px] font-black text-slate-400">
+      <button data-tab="home" class="nav-btn active py-2.5 flex flex-col items-center gap-0.5">
+        <span class="text-lg">🏠</span>
+        <span>ホーム</span>
+        <span class="nav-dot w-1 h-1 rounded-full bg-neon-cyan transition-all"></span>
+      </button>
+      <button data-tab="questions" class="nav-btn py-2.5 flex flex-col items-center gap-0.5">
+        <span class="text-lg">🖼️</span>
+        <span>問題登録</span>
+        <span class="nav-dot w-1 h-1 rounded-full bg-neon-cyan opacity-0 scale-0 transition-all"></span>
+      </button>
+      <button data-tab="ranking" class="nav-btn py-2.5 flex flex-col items-center gap-0.5">
+        <span class="text-lg">🏆</span>
+        <span>ランキング</span>
+        <span class="nav-dot w-1 h-1 rounded-full bg-neon-cyan opacity-0 scale-0 transition-all"></span>
+      </button>
+      <button data-tab="rules" class="nav-btn py-2.5 flex flex-col items-center gap-0.5">
+        <span class="text-lg">📖</span>
+        <span>ルール</span>
+        <span class="nav-dot w-1 h-1 rounded-full bg-neon-cyan opacity-0 scale-0 transition-all"></span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Firebase SDK (Modular v11) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, runTransaction, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. プリセット問題（ユニークSVG 10問・DB未登録/オフライン時も動作）
+    // =========================================================================
+    function makeShionSvg({ bg1, bg2, accent, tag, e1, e2, hair = '#2e2248', wear = '#00f2ff', prop = '' }) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360">
+        <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+        <rect width="480" height="360" fill="url(#bg)"/>
+        ${prop}
+        <g transform="translate(240,215)">
+          <path d="M-54,105 C-50,35 50,35 54,105 Z" fill="${wear}" stroke="#fff" stroke-width="5"/>
+          <ellipse cx="0" cy="-35" rx="62" ry="56" fill="${hair}"/>
+          <circle cx="0" cy="-22" r="46" fill="#ffe4d6" stroke="#4a2c2a" stroke-width="4"/>
+          <ellipse cx="-22" cy="-10" rx="9" ry="5" fill="#ff8fab" opacity=".75"/>
+          <ellipse cx="22" cy="-10" rx="9" ry="5" fill="#ff8fab" opacity=".75"/>
+          <ellipse cx="-16" cy="-23" rx="6" ry="9" fill="#2d1e3e"/>
+          <ellipse cx="16" cy="-23" rx="6" ry="9" fill="#2d1e3e"/>
+          <circle cx="-14" cy="-27" r="2.5" fill="#fff"/>
+          <circle cx="18" cy="-27" r="2.5" fill="#fff"/>
+          <path d="M-11,-5 Q0,8 11,-5" fill="none" stroke="#4a2c2a" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M-50,-30 Q-30,-68 0,-70 Q30,-68 50,-30 Q26,-46 6,-42 Q-12,-54 -28,-40 Z" fill="${hair}"/>
+          <rect x="20" y="-56" width="20" height="8" rx="4" transform="rotate(18 30 -52)" fill="${accent}" stroke="#fff" stroke-width="2"/>
+        </g>
+        <text x="34" y="72" font-size="44">${e1}</text>
+        <text x="392" y="318" font-size="44">${e2}</text>
+        <rect x="18" y="302" width="132" height="36" rx="10" fill="rgba(0,0,0,0.5)" stroke="#fff" stroke-width="2"/>
+        <text x="84" y="326" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="900" font-size="16">${tag}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const PRESET_QUESTIONS = [
+      { id: 'preset_1', name: '2019年夏・海でスイカ', imageData: makeShionSvg({ bg1: '#0093E9', bg2: '#80D0C7', accent: '#ffe066', tag: '2019 SUMMER', e1: '🍉', e2: '🏖️', wear: '#ff6b6b' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_2', name: '2020年冬・雪だるま', imageData: makeShionSvg({ bg1: '#1e3c72', bg2: '#89f7fe', accent: '#fff', tag: '2020 WINTER', e1: '☃️', e2: '❄️', wear: '#ff4757' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_3', name: '2021年春・お花見', imageData: makeShionSvg({ bg1: '#ff9a9e', bg2: '#fecfef', accent: '#ff5e9c', tag: '2021 SPRING', e1: '🌸', e2: '🍡', wear: '#ffeaa7' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_4', name: '2022年秋・紅葉キャンプ', imageData: makeShionSvg({ bg1: '#b24592', bg2: '#f15f79', accent: '#ffbe0b', tag: '2022 AUTUMN', e1: '🍁', e2: '⛺', wear: '#e67e22' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_5', name: '2023年春・入学式', imageData: makeShionSvg({ bg1: '#3a7bd5', bg2: '#e0c3fc', accent: '#ffd700', tag: '2023 APRIL', e1: '🎓', e2: '🏫', wear: '#1e272e' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_6', name: '2024年夏・花火大会', imageData: makeShionSvg({ bg1: '#0f0c29', bg2: '#302b63', accent: '#ff2e97', tag: '2024 NIGHT', e1: '🎆', e2: '👘', wear: '#ff2e97' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_7', name: '2025年冬・クリスマス', imageData: makeShionSvg({ bg1: '#134e5e', bg2: '#71b280', accent: '#ff4757', tag: '2025 XMAS', e1: '🎄', e2: '🎁', wear: '#e74c3c' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_8', name: '2026年春・カフェ巡り', imageData: makeShionSvg({ bg1: '#432818', bg2: '#99582a', accent: '#ffe6a7', tag: '2026 CAFE', e1: '☕', e2: '🥐', wear: '#d4a373' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_9', name: '2024年秋・ハロウィン', imageData: makeShionSvg({ bg1: '#240046', bg2: '#ff6d00', accent: '#ff9e00', tag: '2024 OCT', e1: '🎃', e2: '🦇', wear: '#7b2cbf' }), isPreset: true, authorName: '公式' },
+      { id: 'preset_10', name: '2025年夏・フェス参戦', imageData: makeShionSvg({ bg1: '#00f2ff', bg2: '#ff2e97', accent: '#ffff00', tag: '2025 LIVE', e1: '🎤', e2: '🎸', wear: '#111827' }), isPreset: true, authorName: '公式' },
+    ];
+
+    // =========================================================================
+    // 2. サウンド（iOS Safari対応 Web Audio API）
+    // =========================================================================
+    const Sound = {
+      enabled: true,
+      ctx: null,
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      tone(freq, type, dur, vol = 0.14, delay = 0) {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.02);
+      },
+      correct() { this.tone(880, 'sine', 0.15, 0.18, 0); this.tone(1174.66, 'sine', 0.3, 0.2, 0.11); },
+      wrong() { this.tone(190, 'sawtooth', 0.14, 0.13, 0); this.tone(150, 'sawtooth', 0.26, 0.14, 0.14); },
+      buzz() { this.tone(1320, 'triangle', 0.08, 0.2, 0); this.tone(1760, 'sine', 0.16, 0.18, 0.05); },
+      click() { this.tone(640, 'sine', 0.05, 0.08, 0); },
+      fanfare() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 'triangle', 0.28, 0.16, i * 0.1)); },
+      sudden() { this.tone(440, 'sawtooth', 0.18, 0.14, 0); this.tone(622, 'sawtooth', 0.18, 0.14, 0.18); this.tone(440, 'sawtooth', 0.22, 0.14, 0.36); }
+    };
+    window.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
+
+    // =========================================================================
+    // 3. Firebase 初期化（環境変数 __firebase_config 対応）
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'shion-quiz-app';
+    let db = null, auth = null, currentUser = null;
+    let isOnline = false;
+
+    const colQuestions = () => collection(db, 'artifacts', appId, 'public', 'data', 'questions');
+    const colRankings = () => collection(db, 'artifacts', appId, 'public', 'data', 'rankings');
+    const colRooms = () => collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
+    const roomDoc = (code) => doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') throw new Error('no-config');
+        const cfg = JSON.parse(__firebase_config);
+        const app = initializeApp(cfg);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        isOnline = !!currentUser;
+        updateDbBadge(true);
+        subscribeQuestions();
+        subscribeRankings();
+      } catch (e) {
+        console.warn('Firebase fallback:', e);
+        isOnline = false;
+        updateDbBadge(false);
+        renderQuestionsList();
+      }
+    }
+
+    function updateDbBadge(online) {
+      document.getElementById('db-dot').className = `w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-400' : 'bg-amber-400'}`;
+      document.getElementById('db-label').textContent = online ? 'オンライン同期中' : 'ローカルモード';
+    }
+
+    // =========================================================================
+    // 4. 共通ユーティリティ
+    // =========================================================================
+    let allQuestions = [...PRESET_QUESTIONS];
+    let allRankings = [];
+    let currentRoomCode = null;
+    let unsubRoom = null;
+    let roomData = null;
+    let cpuTimers = [];
+    let answerTimerId = null;
+    let revealTimerId = null;
+    let answerTimeLeft = 10;
+    let lastEventKey = '';
+
+    const el = (id) => document.getElementById(id);
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+    function getNickname() {
+      const inp = el('input-nickname').value.trim();
+      const saved = sessionStorage.getItem('shion_nick') || '';
+      return inp || saved || 'ゲスト';
+    }
+    function setNickname(name) {
+      el('input-nickname').value = name;
+      sessionStorage.setItem('shion_nick', name);
+    }
+
+    function getJstNow() {
+      const now = new Date();
+      return new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 9 * 3600000);
+    }
+    function getWeekKey() {
+      const jst = getJstNow();
+      const d = new Date(Date.UTC(jst.getFullYear(), jst.getMonth(), jst.getDate()));
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      const wk = Math.ceil((((d - yStart) / 86400000) + 1) / 7);
+      return `${d.getUTCFullYear()}-W${String(wk).padStart(2, '0')}`;
+    }
+    function getResetCountdown() {
+      const jst = getJstNow();
+      const day = jst.getDay();
+      const add = day === 0 ? 1 : (8 - day);
+      const next = new Date(jst.getFullYear(), jst.getMonth(), jst.getDate() + add, 0, 0, 0);
+      const diff = Math.max(0, next - jst);
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      return `あと ${d}日${h}時間${m}分`;
+    }
+
+    function toast(msg, type = 'info') {
+      const d = document.createElement('div');
+      const cls = type === 'error' ? 'border-rose-400 bg-rose-950/95 text-rose-100'
+        : type === 'ok' ? 'border-emerald-400 bg-emerald-950/95 text-emerald-100'
+        : 'border-neon-cyan bg-slate-900/95 text-white';
+      d.className = `px-4 py-2.5 rounded-xl border-2 text-xs font-black text-center shadow-xl ${cls}`;
+      d.textContent = msg;
+      el('toast-box').appendChild(d);
+      setTimeout(() => d.remove(), 2600);
+    }
+
+    function floatScore(text, color = '#ffd700') {
+      const d = document.createElement('div');
+      d.className = 'float-score';
+      d.style.color = color;
+      d.style.textShadow = `0 0 12px ${color}, 0 3px 0 #000`;
+      d.textContent = text;
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 1200);
+    }
+
+    function launchConfetti() {
+      const c = el('confetti-canvas');
+      const ctx = c.getContext('2d');
+      c.width = window.innerWidth; c.height = window.innerHeight;
+      const cols = ['#00f2ff', '#ff2e97', '#ffd700', '#a855f7', '#22c55e', '#fff'];
+      const ps = Array.from({ length: 110 }, () => ({
+        x: Math.random() * c.width, y: -20 - Math.random() * 200,
+        w: 6 + Math.random() * 6, h: 9 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 5,
+        r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.2,
+        col: cols[Math.floor(Math.random() * cols.length)]
+      }));
+      let f = 0;
+      (function loop() {
+        f++; ctx.clearRect(0, 0, c.width, c.height);
+        ps.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.r += p.vr;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+          ctx.fillStyle = p.col; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+          ctx.restore();
+        });
+        if (f < 200) requestAnimationFrame(loop); else ctx.clearRect(0, 0, c.width, c.height);
+      })();
+    }
+
+    function showModal(html) {
+      el('modal-content').innerHTML = html;
+      el('modal-overlay').classList.remove('hidden');
+    }
+    function closeModal() { el('modal-overlay').classList.add('hidden'); }
+    el('modal-overlay').addEventListener('click', (e) => { if (e.target === el('modal-overlay')) closeModal(); });
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      el(`screen-${id}`).classList.add('active');
+      el('btn-leave-room').classList.toggle('hidden', !['lobby', 'multi', 'multi-result'].includes(id));
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === id);
+      });
+      window.scrollTo(0, 0);
+    }
+
+    // =========================================================================
+    // 5. 問題DB & ランキング購読
+    // =========================================================================
+    function subscribeQuestions() {
+      if (!db || !currentUser) return;
+      onSnapshot(colQuestions(), (snap) => {
+        const remote = [];
+        snap.forEach(d => remote.push({ id: d.id, ...d.data() }));
+        remote.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        allQuestions = [...remote, ...PRESET_QUESTIONS];
+        el('home-q-count').textContent = allQuestions.length;
+        renderQuestionsList();
+      }, (err) => console.warn('questions err', err));
+    }
+
+    function subscribeRankings() {
+      if (!db || !currentUser) return;
+      onSnapshot(colRankings(), (snap) => {
+        const wk = getWeekKey();
+        const list = [];
+        snap.forEach(d => {
+          const v = d.data();
+          if (v.weekKey === wk) list.push({ id: d.id, ...v });
+        });
+        list.sort((a, b) => b.score - a.score || (b.maxCombo || 0) - (a.maxCombo || 0));
+        allRankings = list.slice(0, 20);
+        renderRankingList();
+      }, (err) => console.warn('rankings err', err));
+    }
+
+    function renderQuestionsList() {
+      el('q-list-count').textContent = allQuestions.length;
+      el('home-q-count').textContent = allQuestions.length;
+      const grid = el('q-list-grid');
+      grid.innerHTML = allQuestions.map(q => `
+        <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
+          <div class="aspect-[4/3] bg-slate-900">
+            <img src="${q.imageData}" alt="${esc(q.name)}" class="w-full h-full object-cover" />
+          </div>
+          <div class="p-2 flex items-center justify-between gap-1">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-white truncate">${esc(q.name)}</div>
+              <div class="text-[9px] text-slate-400 font-bold">${q.isPreset ? 'プリセット' : esc(q.authorName || '投稿')}</div>
+            </div>
+            ${q.isPreset ? '' : `<button data-qid="${q.id}" class="btn-del-q px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-black shrink-0">削除</button>`}
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.btn-del-q').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!isOnline) { toast('オフライン時は削除できません', 'error'); return; }
+          if (allQuestions.length <= 4) { toast('最低4問必要です', 'error'); return; }
+          try {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'questions', btn.dataset.qid));
+            toast('問題を削除しました', 'ok');
+          } catch (e) {
+            toast('削除に失敗しました', 'error');
+          }
+        });
+      });
+    }
+
+    function renderRankingList() {
+      el('rank-reset-badge').textContent = getResetCountdown();
+      const box = el('rank-list');
+      if (allRankings.length === 0) {
+        box.innerHTML = '<div class="text-center text-xs font-bold text-slate-400 py-8">今週の記録はまだありません。1番乗りを目指そう！</div>';
+        return;
+      }
+      box.innerHTML = allRankings.map((r, i) => `
+        <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-white/5 border border-white/10">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+              i === 0 ? 'bg-neon-gold text-black' : i === 1 ? 'bg-slate-200 text-black' : i === 2 ? 'bg-amber-600 text-white' : 'bg-white/10 text-slate-300'
+            }">${i + 1}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-black text-white truncate">${esc(r.name)}</div>
+              <div class="text-[10px] font-bold text-slate-400">最高${r.maxCombo || 0}連続</div>
+            </div>
+          </div>
+          <div class="text-xl font-black text-neon-gold shrink-0">${r.score}<span class="text-xs ml-0.5 text-white">pt</span></div>
+        </div>
+      `).join('');
+    }
+
+    // 画像自動圧縮（最大480px、JPEG品質0.65）
+    let compressedDataUrl = '';
+    el('input-q-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const max = 480;
+            let { width: w, height: h } = img;
+            const ratio = Math.min(max / w, max / h, 1);
+            w = Math.round(w * ratio); h = Math.round(h * ratio);
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            compressedDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            const kb = Math.round((compressedDataUrl.length * 3 / 4) / 1024);
+            el('upload-preview-img').src = compressedDataUrl;
+            el('upload-size-info').textContent = `圧縮完了！ ${w}×${h}px（約${kb}KB）`;
+            el('upload-preview-box').classList.remove('hidden');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        toast('画像の読み込みに失敗しました', 'error');
+      }
+    });
+
+    el('form-add-q').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!compressedDataUrl) { toast('画像を選択してください', 'error'); return; }
+      const name = el('input-q-name').value.trim();
+      if (!name) return;
+      if (!isOnline) { toast('オンライン接続が必要です', 'error'); return; }
+      el('btn-save-q').disabled = true;
+      try {
+        await addDoc(colQuestions(), {
+          name,
+          imageData: compressedDataUrl,
+          authorName: getNickname(),
+          isPreset: false,
+          createdAt: Date.now()
+        });
+        compressedDataUrl = '';
+        el('form-add-q').reset();
+        el('upload-preview-box').classList.add('hidden');
+        Sound.correct();
+        toast(`「${name}」を登録しました！`, 'ok');
+      } catch (err) {
+        toast('保存に失敗しました', 'error');
+      } finally {
+        el('btn-save-q').disabled = false;
+      }
+    });
+
+    // =========================================================================
+    // 6. 1人プレイ（スコアアタック）
+    // =========================================================================
+    const solo = { score: 0, combo: 0, maxCombo: 0, misses: 0, qNum: 0, currentQ: null, locked: false, lastId: null };
+
+    function startSolo() {
+      if (allQuestions.length < 4) { toast('問題が4問以上必要です', 'error'); return; }
+      Sound.click();
+      Object.assign(solo, { score: 0, combo: 0, maxCombo: 0, misses: 0, qNum: 0, locked: false, lastId: null });
+      el('solo-save-form').classList.remove('hidden');
+      el('solo-res-name').value = getNickname();
+      showScreen('solo');
+      nextSoloQ();
+    }
+
+    function nextSoloQ() {
+      solo.qNum++; solo.locked = false;
+      el('solo-score').innerHTML = `${solo.score}<span class="text-xs ml-0.5">pt</span>`;
+      el('solo-combo').textContent = solo.combo;
+      el('solo-lives').textContent = '✖'.repeat(solo.misses) + '○'.repeat(3 - solo.misses);
+      el('solo-q-num').textContent = `Q.${solo.qNum}`;
+      el('solo-overlay').classList.add('hidden');
+
+      let pool = allQuestions.filter(q => q.id !== solo.lastId);
+      if (!pool.length) pool = allQuestions;
+      const q = pool[Math.floor(Math.random() * pool.length)];
+      solo.currentQ = q; solo.lastId = q.id;
+      el('solo-img').src = q.imageData;
+
+      const choices = shuffle([q, ...shuffle(allQuestions.filter(x => x.id !== q.id)).slice(0, 3)]);
+      el('solo-choices').innerHTML = choices.map((c, i) => `
+        <button data-ok="${c.id === q.id}" class="solo-c arcade-btn rounded-2xl px-4 py-3.5 min-h-[54px] bg-white/10 border-2 border-white/20 text-left font-black text-sm text-white flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-md bg-neon-cyan/20 text-neon-cyan flex items-center justify-center text-xs shrink-0">${i + 1}</span>
+          <span>${esc(c.name)}</span>
+        </button>
+      `).join('');
+
+      el('solo-choices').querySelectorAll('.solo-c').forEach(b => {
+        b.addEventListener('click', () => {
+          if (solo.locked) return;
+          solo.locked = true;
+          const ok = b.dataset.ok === 'true';
+          if (ok) {
+            Sound.correct(); solo.score += 10; solo.combo++;
+            if (solo.combo > solo.maxCombo) solo.maxCombo = solo.combo;
+            b.classList.add('!bg-emerald-500/40', '!border-emerald-400');
+            el('solo-ov-icon').textContent = '⭕';
+            el('solo-ov-title').textContent = '正解！ +10pt';
+            floatScore('+10pt', '#22c55e');
+          } else {
+            Sound.wrong(); solo.combo = 0; solo.misses++;
+            b.classList.add('!bg-rose-500/40', '!border-rose-400');
+            el('solo-ov-icon').textContent = '❌';
+            el('solo-ov-title').textContent = `不正解 (${solo.misses}/3)`;
+            floatScore('MISS!', '#ff2e97');
+          }
+          el('solo-ov-ans').textContent = `正解：${q.name}`;
+          el('solo-overlay').classList.remove('hidden');
+          setTimeout(() => solo.misses >= 3 ? finishSolo() : nextSoloQ(), 1000);
+        });
+      });
+    }
+
+    function finishSolo() {
+      Sound.fanfare();
+      el('solo-res-score').innerHTML = `${solo.score}<span class="text-xl ml-1">pt</span>`;
+      el('solo-res-combo').textContent = solo.maxCombo;
+      showScreen('solo-result');
+      if (solo.score >= 30) launchConfetti();
+    }
+
+    el('solo-save-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isOnline) { toast('オンライン時のみランキング登録できます', 'error'); return; }
+      const name = el('solo-res-name').value.trim() || 'ゲスト';
+      setNickname(name);
+      el('btn-solo-save').disabled = true;
+      try {
+        await addDoc(colRankings(), {
+          weekKey: getWeekKey(),
+          name,
+          score: solo.score,
+          maxCombo: solo.maxCombo,
+          createdAt: Date.now()
+        });
+        Sound.correct();
+        el('solo-save-form').classList.add('hidden');
+        toast('週間ランキングに登録しました！', 'ok');
+      } catch (err) {
+        toast('登録に失敗しました', 'error');
+      } finally {
+        el('btn-solo-save').disabled = false;
+      }
+    });
+
+    // =========================================================================
+    // 7. 複数端末リアルタイム早押し対戦（Firestoreトランザクション）
+    // =========================================================================
+    function makeRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    }
+
+    async function createRoom() {
+      if (!isOnline) { toast('オンライン接続が必要です', 'error'); return; }
+      if (allQuestions.length < 4) { toast('問題が4問以上必要です', 'error'); return; }
+      const code = makeRoomCode();
+      const nick = getNickname();
+      try {
+        await setDoc(roomDoc(code), {
+          hostId: currentUser.uid,
+          status: 'waiting',
+          players: [{
+            id: currentUser.uid, name: nick, score: 0, mistakes: 0,
+            disqualified: false, isCpu: false, isHost: true, cpuDiff: null
+          }],
+          questionId: '',
+          choices: [],
+          buzzQueue: [],
+          activeBuzzIndex: 0,
+          attemptedIds: [],
+          roundNumber: 0,
+          suddenDeath: false,
+          suddenDeathContenders: [],
+          winnerId: null,
+          lastEvent: { key: String(Date.now()), text: '' },
+          updatedAt: Date.now(),
+          createdAt: Date.now()
+        });
+        enterRoom(code);
+        Sound.correct();
+      } catch (e) {
+        toast('部屋の作成に失敗しました', 'error');
+      }
+    }
+
+    async function joinRoom(rawCode) {
+      if (!isOnline) { toast('オンライン接続が必要です', 'error'); return; }
+      const code = (rawCode || '').trim().toUpperCase();
+      if (code.length !== 4) { toast('4文字のルームコードを入力してください', 'error'); return; }
+      const nick = getNickname();
+      try {
+        await runTransaction(db, async (tx) => {
+          const ref = roomDoc(code);
+          const snap = await tx.get(ref);
+          if (!snap.exists()) throw new Error('部屋が見つかりません');
+          const data = snap.data();
+          const exists = data.players.some(p => p.id === currentUser.uid);
+          if (!exists) {
+            if (data.players.length >= 4) throw new Error('満員です（最大4人）');
+            if (data.status !== 'waiting') throw new Error('すでにゲーム中です');
+            data.players.push({
+              id: currentUser.uid, name: nick, score: 0, mistakes: 0,
+              disqualified: false, isCpu: false, isHost: false, cpuDiff: null
+            });
+            tx.update(ref, { players: data.players, updatedAt: Date.now() });
+          }
+        });
+        enterRoom(code);
+        Sound.correct();
+      } catch (e) {
+        toast(e.message || '参加できませんでした', 'error');
+      }
+    }
+
+    function enterRoom(code) {
+      currentRoomCode = code;
+      if (unsubRoom) unsubRoom();
+      unsubRoom = onSnapshot(roomDoc(code), (snap) => {
+        if (!snap.exists()) { leaveRoom(false); toast('部屋が解散されました', 'info'); return; }
+        roomData = snap.data();
+        handleRoomUpdate(roomData);
+      }, (err) => toast('同期エラーが発生しました', 'error'));
+    }
+
+    function clearTimers() {
+      cpuTimers.forEach(t => clearTimeout(t)); cpuTimers = [];
+      if (answerTimerId) { clearInterval(answerTimerId); answerTimerId = null; }
+      if (revealTimerId) { clearTimeout(revealTimerId); revealTimerId = null; }
+    }
+
+    function leaveRoom(confirmStop = true) {
+      clearTimers();
+      if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+      currentRoomCode = null;
+      roomData = null;
+      showScreen('home');
+    }
+
+    function isHost() {
+      return roomData && currentUser && roomData.hostId === currentUser.uid;
+    }
+
+    function handleRoomUpdate(r) {
+      // イベント通知（音・フローティングスコア）
+      if (r.lastEvent && r.lastEvent.key && r.lastEvent.key !== lastEventKey) {
+        lastEventKey = r.lastEvent.key;
+        if (r.lastEvent.sound === 'correct') Sound.correct();
+        if (r.lastEvent.sound === 'wrong') Sound.wrong();
+        if (r.lastEvent.sound === 'buzz') Sound.buzz();
+        if (r.lastEvent.sound === 'sudden') Sound.sudden();
+        if (r.lastEvent.float) floatScore(r.lastEvent.float, r.lastEvent.color || '#ffd700');
+      }
+
+      if (r.status === 'waiting') {
+        clearTimers();
+        renderLobby(r);
+        showScreen('lobby');
+      } else if (r.status === 'finished') {
+        clearTimers();
+        renderMultiResult(r);
+        showScreen('multi-result');
+      } else {
+        renderMultiGame(r);
+        showScreen('multi');
+      }
+    }
+
+    function renderLobby(r) {
+      el('lobby-code').textContent = currentRoomCode;
+      el('lobby-count').textContent = r.players.length;
+      const host = isHost();
+      el('lobby-cpu-controls').classList.toggle('hidden', !host);
+      el('btn-lobby-start').classList.toggle('hidden', !host);
+      el('lobby-wait-msg').classList.toggle('hidden', host);
+      el('lobby-host-badge').textContent = host ? 'あなたがホスト' : '待機中';
+
+      el('lobby-players').innerHTML = r.players.map((p, i) => `
+        <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-black/35 border border-white/15">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black bg-neon-cyan/20 text-neon-cyan">${p.isCpu ? '🤖' : '👤'}</span>
+            <div>
+              <div class="text-sm font-black text-white">${esc(p.name)} ${p.isHost ? '<span class="text-[10px] text-neon-gold ml-1">HOST</span>' : ''}</div>
+              <div class="text-[10px] font-bold text-slate-400">${p.isCpu ? `CPU(${p.cpuDiff === 'hard' ? '強' : p.cpuDiff === 'normal' ? '中' : '弱'})` : 'プレイヤー'}</div>
+            </div>
+          </div>
+          ${host && p.isCpu ? `<button data-cid="${p.id}" class="btn-rm-cpu px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-black">削除</button>` : ''}
+        </div>
+      `).join('');
+
+      el('lobby-players').querySelectorAll('.btn-rm-cpu').forEach(b => {
+        b.addEventListener('click', async () => {
+          const next = r.players.filter(p => p.id !== b.dataset.cid);
+          await updateDoc(roomDoc(currentRoomCode), { players: next, updatedAt: Date.now() });
+        });
+      });
+    }
+
+    async function startNewRound(r, isRematch = false) {
+      if (!isHost()) return;
+      clearTimers();
+      let players = isRematch
+        ? r.players.map(p => ({ ...p, score: 0, mistakes: 0, disqualified: false }))
+        : [...r.players];
+      const q = allQuestions[Math.floor(Math.random() * allQuestions.length)];
+      const choices = shuffle([q, ...shuffle(allQuestions.filter(x => x.id !== q.id)).slice(0, 3)]).map(x => ({
+        id: x.id, name: x.name, isCorrect: x.id === q.id
+      }));
+      await updateDoc(roomDoc(currentRoomCode), {
+        status: 'buzzer',
+        players,
+        questionId: q.id,
+        questionImage: q.imageData,
+        questionName: q.name,
+        choices,
+        buzzQueue: [],
+        activeBuzzIndex: 0,
+        attemptedIds: [],
+        roundNumber: isRematch ? 1 : (r.roundNumber || 0) + 1,
+        suddenDeath: isRematch ? false : !!r.suddenDeath,
+        suddenDeathContenders: isRematch ? [] : (r.suddenDeathContenders || []),
+        winnerId: null,
+        lastEvent: { key: String(Date.now()), text: '早押しスタート！' },
+        updatedAt: Date.now()
+      });
+    }
+
+    // トランザクション早押し登録（最大3名）
+    async function tryBuzz(playerId) {
+      if (!currentRoomCode || !roomData) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const ref = roomDoc(currentRoomCode);
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const r = snap.data();
+          if (r.status !== 'buzzer' && r.status !== 'answering') return;
+          const p = r.players.find(x => x.id === playerId);
+          if (!p || p.disqualified) return;
+          if (r.suddenDeath && !r.suddenDeathContenders.includes(playerId)) return;
+          if (r.buzzQueue.includes(playerId) || r.attemptedIds.includes(playerId)) return;
+          if (r.buzzQueue.length >= 3) return;
+
+          const newQ = [...r.buzzQueue, playerId];
+          const nextStatus = 'answering';
+          tx.update(ref, {
+            buzzQueue: newQ,
+            status: nextStatus,
+            lastEvent: { key: String(Date.now() + Math.random()), sound: 'buzz', text: `${p.name} が早押し！` },
+            updatedAt: Date.now()
+          });
+        });
+      } catch (e) {}
+    }
+
+    // 回答提出（得点計算・誤答5回失格・80pt先取・サドンデス判定）
+    async function submitAnswer(playerId, choiceId) {
+      if (!currentRoomCode) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const ref = roomDoc(currentRoomCode);
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const r = snap.data();
+          if (r.status !== 'answering') return;
+          const activePid = r.buzzQueue[r.activeBuzzIndex];
+          if (activePid !== playerId) return;
+
+          const p = r.players.find(x => x.id === playerId);
+          const choice = r.choices.find(c => c.id === choiceId);
+          const isFirst = r.activeBuzzIndex === 0;
+          const players = r.players.map(x => ({ ...x }));
+          const tp = players.find(x => x.id === playerId);
+
+          if (choice && choice.isCorrect) {
+            const pts = isFirst ? 20 : 10;
+            tp.score += pts;
+
+            // 勝利判定（サドンデス含む）
+            if (r.suddenDeath) {
+              tx.update(ref, {
+                players,
+                status: 'finished',
+                winnerId: playerId,
+                lastEvent: { key: String(Date.now()), sound: 'correct', float: `+${pts}pt!`, color: '#22c55e', text: `${p.name} サドンデス制覇！` },
+                updatedAt: Date.now()
+              });
+              return;
+            }
+            const reached = players.filter(x => !x.disqualified && x.score >= 80);
+            if (reached.length === 1) {
+              tx.update(ref, {
+                players,
+                status: 'finished',
+                winnerId: reached[0].id,
+                lastEvent: { key: String(Date.now()), sound: 'correct', float: `+${pts}pt!`, color: '#ffd700', text: `${reached[0].name} 優勝！` },
+                updatedAt: Date.now()
+              });
+            } else if (reached.length >= 2) {
+              tx.update(ref, {
+                players,
+                status: 'reveal',
+                suddenDeath: true,
+                suddenDeathContenders: reached.map(x => x.id),
+                lastEvent: { key: String(Date.now()), sound: 'sudden', float: 'SUDDEN!', color: '#ff2e97', text: `サドンデス突入！` },
+                updatedAt: Date.now()
+              });
+            } else {
+              tx.update(ref, {
+                players,
+                status: 'reveal',
+                lastEvent: { key: String(Date.now()), sound: 'correct', float: `+${pts}pt!`, color: '#22c55e', text: `${p.name} 正解！ +${pts}pt` },
+                updatedAt: Date.now()
+              });
+            }
+          } else {
+            const pen = isFirst ? -20 : -10;
+            tp.score += pen;
+            tp.mistakes = (tp.mistakes || 0) + 1;
+            if (tp.mistakes >= 5) tp.disqualified = true;
+            const attempted = [...new Set([...r.attemptedIds, playerId])];
+            const nextIdx = r.activeBuzzIndex + 1;
+            const aliveCount = players.filter(x => !x.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(x.id))).length;
+
+            if (nextIdx >= 3 || attempted.length >= aliveCount || (nextIdx >= r.buzzQueue.length && r.buzzQueue.length >= aliveCount)) {
+              tx.update(ref, {
+                players,
+                attemptedIds: attempted,
+                activeBuzzIndex: nextIdx,
+                status: 'reveal',
+                lastEvent: { key: String(Date.now()), sound: 'wrong', float: `${pen}pt`, color: '#ff2e97', text: `全員不正解…` },
+                updatedAt: Date.now()
+              });
+            } else {
+              tx.update(ref, {
+                players,
+                attemptedIds: attempted,
+                activeBuzzIndex: nextIdx,
+                status: r.buzzQueue[nextIdx] ? 'answering' : 'buzzer',
+                lastEvent: { key: String(Date.now()), sound: 'wrong', float: `${pen}pt`, color: '#ff2e97', text: `${p.name} 不正解 (${pen}pt)` },
+                updatedAt: Date.now()
+              });
+            }
+          }
+        });
+      } catch (e) {}
+    }
+
+    function renderMultiGame(r) {
+      el('sd-banner').classList.toggle('hidden', !r.suddenDeath);
+      el('multi-arena').classList.toggle('sudden-active', !!r.suddenDeath);
+      el('multi-q-badge').textContent = r.suddenDeath ? `SD Q.${r.roundNumber}` : `Q.${r.roundNumber}`;
+      el('multi-img').src = r.questionImage || '';
+
+      const colors = ['#00f2ff', '#ff2e97', '#ffd700', '#22c55e'];
+      const activePid = r.status === 'answering' ? r.buzzQueue[r.activeBuzzIndex] : null;
+      const myP = r.players.find(p => p.id === currentUser.uid);
+
+      // スコアボード
+      el('multi-scoreboard').innerHTML = r.players.map((p, i) => {
+        const isAct = p.id === activePid;
+        return `
+          <div class="glass-card rounded-xl px-2.5 py-1.5 flex items-center justify-between ${p.disqualified ? 'opacity-40 grayscale' : ''}"
+               style="border-color:${isAct ? colors[i % 4] : 'rgba(255,255,255,0.14)'}">
+            <div class="min-w-0">
+              <div class="text-[11px] font-black text-white truncate">${p.isCpu ? '🤖' : ''}${esc(p.name)}</div>
+              <div class="text-[9px] font-bold text-rose-400">${p.disqualified ? '失格' : `誤答 ${p.mistakes}/5`}</div>
+            </div>
+            <div class="text-lg font-black" style="color:${colors[i % 4]}">${p.score}</div>
+          </div>
+        `;
+      }).join('');
+
+      // 早押し順バッジ
+      el('multi-buzz-badges').innerHTML = r.buzzQueue.map((pid, i) => {
+        const p = r.players.find(x => x.id === pid);
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${i === r.activeBuzzIndex && r.status === 'answering' ? 'bg-neon-gold text-black' : 'bg-white/15 text-white'}">${i + 1}st:${esc(p?.name)}</span>`;
+      }).join('');
+
+      // 自分の状態 & 早押しボタン
+      const eligible = myP && !myP.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(myP.id));
+      const canBuzz = eligible && (r.status === 'buzzer' || r.status === 'answering') && !r.buzzQueue.includes(myP.id) && !r.attemptedIds.includes(myP.id) && r.buzzQueue.length < 3;
+      const buzBtn = el('btn-giant-buzzer');
+      buzBtn.disabled = !canBuzz;
+      buzBtn.textContent = !eligible ? (myP?.disqualified ? '失格（参加不可）' : 'サドンデス観戦中')
+        : r.buzzQueue.includes(myP?.id) ? `${r.buzzQueue.indexOf(myP.id) + 1}番目で早押し済！`
+        : canBuzz ? '🚨 早押し！' : '待機中…';
+
+      // ステータス表示 & 4択（自分の解答ターンのみ表示）
+      const isMyTurn = r.status === 'answering' && activePid === currentUser.uid;
+      el('multi-choices-area').classList.toggle('hidden', !isMyTurn);
+      el('multi-reveal-overlay').classList.toggle('hidden', r.status !== 'reveal');
+
+      if (r.status === 'buzzer') {
+        el('multi-status-text').textContent = '早押し受付中！';
+        el('multi-timer').classList.add('hidden');
+      } else if (r.status === 'answering') {
+        const ap = r.players.find(x => x.id === activePid);
+        el('multi-status-text').textContent = isMyTurn ? 'あなたの解答ターン！' : `${ap?.name || ''} が解答中…`;
+        el('multi-timer').classList.remove('hidden');
+      } else if (r.status === 'reveal') {
+        el('multi-status-text').textContent = '正解発表';
+        el('multi-timer').classList.add('hidden');
+        el('multi-rev-title').textContent = r.lastEvent?.text || '結果';
+        el('multi-rev-ans').textContent = `正解：${r.questionName}`;
+        el('btn-multi-next').classList.toggle('hidden', !isHost());
+      }
+
+      if (isMyTurn) {
+        el('multi-choices-area').innerHTML = r.choices.map((c, i) => `
+          <button data-cid="${c.id}" class="multi-c arcade-btn w-full py-3 px-3.5 rounded-xl bg-white/15 border-2 border-neon-cyan text-left font-black text-sm text-white min-h-[50px]">
+            ${i + 1}. ${esc(c.name)}
+          </button>
+        `).join('');
+        el('multi-choices-area').querySelectorAll('.multi-c').forEach(b => {
+          b.addEventListener('click', () => submitAnswer(currentUser.uid, b.dataset.cid));
+        });
+      }
+
+      // ホストのCPU自動制御 & 進行タイマー
+      if (isHost()) {
+        clearTimers();
+        if (r.status === 'buzzer' || (r.status === 'answering' && r.buzzQueue.length < 3)) {
+          r.players.forEach(p => {
+            if (!p.isCpu || p.disqualified) return;
+            if (r.suddenDeath && !r.suddenDeathContenders.includes(p.id)) return;
+            if (r.buzzQueue.includes(p.id) || r.attemptedIds.includes(p.id)) return;
+            const d = p.cpuDiff === 'hard' ? 1100 + Math.random() * 1100 : p.cpuDiff === 'normal' ? 1900 + Math.random() * 1600 : 2900 + Math.random() * 2000;
+            cpuTimers.push(setTimeout(() => tryBuzz(p.id), d));
+          });
+        }
+        if (r.status === 'answering') {
+          const ap = r.players.find(x => x.id === activePid);
+          if (ap && ap.isCpu) {
+            cpuTimers.push(setTimeout(() => {
+              const acc = ap.cpuDiff === 'hard' ? 0.82 : ap.cpuDiff === 'normal' ? 0.62 : 0.4;
+              const okC = r.choices.find(c => c.isCorrect);
+              const ngCs = r.choices.filter(c => !c.isCorrect);
+              const pick = (Math.random() < acc || !ngCs.length) ? okC : ngCs[Math.floor(Math.random() * ngCs.length)];
+              if (pick) submitAnswer(ap.id, pick.id);
+            }, 950));
+          }
+          answerTimeLeft = 10;
+          el('multi-timer').textContent = '10s';
+          answerTimerId = setInterval(() => {
+            answerTimeLeft--;
+            el('multi-timer').textContent = `${Math.max(0, answerTimeLeft)}s`;
+            if (answerTimeLeft <= 0) {
+              clearInterval(answerTimerId);
+              if (ap && !ap.isCpu) submitAnswer(ap.id, '__timeout__');
+            }
+          }, 1000);
+        }
+        if (r.status === 'reveal') {
+          revealTimerId = setTimeout(() => startNewRound(r, false), 3200);
+        }
+      }
+    }
+
+    function renderMultiResult(r) {
+      Sound.fanfare();
+      launchConfetti();
+      const sorted = [...r.players].sort((a, b) => a.disqualified !== b.disqualified ? (a.disqualified ? 1 : -1) : b.score - a.score);
+      const win = sorted[0];
+      el('res-winner-name').textContent = `${win?.name || ''} 優勝！`;
+      el('res-standings').innerHTML = sorted.map((p, i) => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/5 border border-white/15">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${i === 0 ? 'bg-neon-gold text-black' : 'bg-white/15 text-white'}">${i + 1}</span>
+            <div>
+              <div class="text-sm font-black text-white">${esc(p.name)} ${p.disqualified ? '<span class="text-rose-400 text-[10px]">(失格)</span>' : ''}</div>
+              <div class="text-[10px] font-bold text-slate-400">誤答 ${p.mistakes}/5</div>
+            </div>
+          </div>
+          <div class="text-xl font-black text-neon-gold">${p.score}pt</div>
+        </div>
+      `).join('');
+      el('btn-multi-rematch').classList.toggle('hidden', !isHost());
+      el('btn-multi-back-lobby').classList.toggle('hidden', !isHost());
+    }
+
+    // =========================================================================
+    // 8. イベント登録
+    // =========================================================================
+    el('input-nickname').value = sessionStorage.getItem('shion_nick') || '';
+    el('input-nickname').addEventListener('input', (e) => sessionStorage.setItem('shion_nick', e.target.value));
+    el('home-week-badge').textContent = getWeekKey();
+    el('home-reset-timer').textContent = getResetCountdown();
+
+    el('btn-sound').addEventListener('click', () => {
+      Sound.enabled = !Sound.enabled;
+      el('sound-icon').textContent = Sound.enabled ? '🔊' : '🔇';
+      el('sound-text').textContent = Sound.enabled ? 'ON' : 'OFF';
+      if (Sound.enabled) Sound.click();
+    });
+
+    el('hdr-home-btn').addEventListener('click', () => { Sound.click(); if (currentRoomCode) leaveRoom(); else showScreen('home'); });
+    el('btn-leave-room').addEventListener('click', () => { Sound.click(); leaveRoom(); });
+
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        Sound.click();
+        if (currentRoomCode) leaveRoom();
+        showScreen(b.dataset.tab);
+      });
+    });
+
+    el('btn-start-solo').addEventListener('click', startSolo);
+    el('btn-solo-retry').addEventListener('click', startSolo);
+    el('btn-solo-to-rank').addEventListener('click', () => showScreen('ranking'));
+    el('btn-create-room').addEventListener('click', createRoom);
+    el('btn-join-room').addEventListener('click', () => joinRoom(el('input-room-code').value));
+
+    el('btn-giant-buzzer').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!el('btn-giant-buzzer').disabled) tryBuzz(currentUser.uid);
+    });
+
+    el('btn-multi-next').addEventListener('click', () => { if (roomData) startNewRound(roomData, false); });
+    el('btn-multi-rematch').addEventListener('click', () => { if (roomData) startNewRound(roomData, true); });
+    el('btn-multi-back-lobby').addEventListener('click', async () => {
+      if (isHost() && currentRoomCode) await updateDoc(roomDoc(currentRoomCode), { status: 'waiting', suddenDeath: false, updatedAt: Date.now() });
+    });
+
+    document.querySelectorAll('.btn-add-cpu').forEach(b => {
+      b.addEventListener('click', async () => {
+        if (!isHost() || !roomData || roomData.players.length >= 4) return;
+        const diff = b.dataset.diff;
+        const next = [...roomData.players, {
+          id: 'cpu_' + Date.now(), name: `CPU-${roomData.players.length + 1}`,
+          score: 0, mistakes: 0, disqualified: false, isCpu: true, isHost: false, cpuDiff: diff
+        }];
+        await updateDoc(roomDoc(currentRoomCode), { players: next, updatedAt: Date.now() });
+      });
+    });
+
+    el('btn-lobby-start').addEventListener('click', () => {
+      if (!roomData || roomData.players.length < 2) { toast('2人以上（CPU可）で開始できます', 'error'); return; }
+      startNewRound(roomData, true);
+    });
+
+    el('btn-copy-code').addEventListener('click', () => {
+      const url = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
+      const ta = document.createElement('textarea');
+      ta.value = url; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      toast('招待リンクをコピーしました！', 'ok');
+    });
+
+    el('btn-show-qr').addEventListener('click', () => {
+      const url = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
+      showModal(`<h3 class="text-base font-black text-white mb-3">スマホで読み取って参加！</h3><div id="qr-target" class="bg-white p-3 rounded-2xl inline-block mb-3"></div><div class="text-xs font-bold text-neon-gold mb-3">コード：${currentRoomCode}</div><button onclick="document.getElementById('modal-overlay').classList.add('hidden')" class="arcade-btn btn-cyan w-full py-2.5 rounded-xl font-black text-sm">閉じる</button>`);
+      new QRCode(document.getElementById('qr-target'), { text: url, width: 180, height: 180 });
+    });
+
+    // 招待リンク (?room=XXXX) 自動入力
+    const params = new URLSearchParams(location.search);
+    if (params.get('room')) el('input-room-code').value = params.get('room').toUpperCase().slice(0, 4);
+
+    // 起動
+    renderQuestionsList();
+    initFirebase();
+  </script>
+</body>
+</html>
