@@ -1358,6 +1358,9 @@
       const eligible = players.filter(
         x => !x.disqualified && (!nextSuddenDeath || nextContenders.includes(x.id))
       );
+      const targetCount = nextSuddenDeath ? nextContenders.length : players.length;
+
+      // 全員失格または残り1人になっていた場合の安全ガード
       if (eligible.length === 0) {
         await updateDoc(roomDoc(currentRoomCode), {
           status: 'finished',
@@ -1366,6 +1369,21 @@
             key: String(Date.now()),
             sound: 'wrong',
             text: nextSuddenDeath ? 'サドンデス対象者が全員失格…' : '全員失格のためゲーム終了'
+          },
+          updatedAt: Date.now()
+        });
+        return;
+      }
+      if (eligible.length === 1 && targetCount >= 2) {
+        const soleWinner = eligible[0];
+        await updateDoc(roomDoc(currentRoomCode), {
+          status: 'finished',
+          winnerId: soleWinner.id,
+          lastEvent: {
+            key: String(Date.now()),
+            float: '優勝決定！',
+            color: '#ffd700',
+            text: `他プレイヤー失格のため ${soleWinner.name} 優勝！`
           },
           updatedAt: Date.now()
         });
@@ -1491,11 +1509,12 @@
             const attempted = [...new Set([...r.attemptedIds, playerId])];
             const nextIdx = r.activeBuzzIndex + 1;
             const eligiblePlayers = players.filter(
-              x => !x.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(x.id))
+              x => !x.disqualified && (!r.suddenDeath || (r.suddenDeathContenders || []).includes(x.id))
             );
             const remainingEligible = eligiblePlayers.filter(x => !attempted.includes(x.id)).length;
+            const targetCount = r.suddenDeath ? (r.suddenDeathContenders || []).length : players.length;
 
-            // 解答可能なプレイヤーが0人（全員失格）になったら即ゲーム終了
+            // 1. 解答可能なプレイヤーが0人（全員失格）になったら即終了
             if (eligiblePlayers.length === 0) {
               tx.update(ref, {
                 players,
@@ -1509,6 +1528,26 @@
                   float: isTimeout ? 'TIME UP!' : '全員失格!',
                   color: '#ff2e97',
                   text: r.suddenDeath ? 'サドンデス対象者が全員失格…' : '全員失格のためゲーム終了'
+                },
+                updatedAt: Date.now()
+              });
+              return;
+            }
+
+            // 2. 他のプレイヤーが失格して残り1人だけになったら即優勝で終了
+            if (eligiblePlayers.length === 1 && targetCount >= 2) {
+              const soleWinner = eligiblePlayers[0];
+              tx.update(ref, {
+                players,
+                attemptedIds: attempted,
+                activeBuzzIndex: nextIdx,
+                status: 'finished',
+                winnerId: soleWinner.id,
+                lastEvent: {
+                  key: String(Date.now()),
+                  float: '優勝決定！',
+                  color: '#ffd700',
+                  text: `他プレイヤー失格のため ${soleWinner.name} 優勝！`
                 },
                 updatedAt: Date.now()
               });
@@ -1699,12 +1738,23 @@
       }
       const sorted = [...r.players].sort((a, b) => a.disqualified !== b.disqualified ? (a.disqualified ? 1 : -1) : b.score - a.score);
       const win = hasWinner ? (r.players.find(p => p.id === r.winnerId) || sorted[0]) : null;
+      const eligibleCount = r.players.filter(
+        x => !x.disqualified && (!r.suddenDeath || (r.suddenDeathContenders || []).includes(x.id))
+      ).length;
+      const targetCount = r.suddenDeath ? (r.suddenDeathContenders || []).length : r.players.length;
+      const isSurvivalWin = hasWinner && eligibleCount === 1 && targetCount >= 2;
 
-      el('res-icon').textContent = hasWinner ? '👑' : '😵';
-      el('res-subtitle').textContent = hasWinner ? 'CHAMPION' : 'GAME OVER';
-      el('res-subtitle').className = hasWinner
-        ? 'text-[11px] font-black tracking-widest text-neon-gold'
-        : 'text-[11px] font-black tracking-widest text-rose-400';
+      if (el('res-icon')) el('res-icon').textContent = hasWinner ? '👑' : '😵';
+      if (el('res-subtitle')) {
+        el('res-subtitle').textContent = !hasWinner
+          ? 'GAME OVER'
+          : isSurvivalWin
+            ? 'CHAMPION（残り1人）'
+            : 'CHAMPION';
+        el('res-subtitle').className = hasWinner
+          ? 'text-[11px] font-black tracking-widest text-neon-gold'
+          : 'text-[11px] font-black tracking-widest text-rose-400';
+      }
       el('res-winner-name').textContent = hasWinner
         ? `${win?.name || ''} 優勝！`
         : (r.suddenDeath ? 'サドンデス全員失格' : '全員失格（勝者なし）');
