@@ -477,8 +477,8 @@
       <!-- ================= 6. 対戦結果・表彰画面 ================= -->
       <section id="screen-multi-result" class="screen space-y-3">
         <div class="glass-card glass-gold rounded-3xl p-5 text-center space-y-3">
-          <div class="text-5xl">👑</div>
-          <div class="text-[11px] font-black tracking-widest text-neon-gold">CHAMPION</div>
+          <div id="res-icon" class="text-5xl">👑</div>
+          <div id="res-subtitle" class="text-[11px] font-black tracking-widest text-neon-gold">CHAMPION</div>
           <h2 id="res-winner-name" class="text-3xl font-black text-white text-glow-gold">----</h2>
           <div id="res-standings" class="space-y-2 text-left pt-2"></div>
 
@@ -1352,6 +1352,26 @@
       let players = isRematch
         ? r.players.map(p => ({ ...p, score: 0, mistakes: 0, disqualified: false }))
         : [...r.players];
+      const nextSuddenDeath = isRematch ? false : !!r.suddenDeath;
+      const nextContenders = isRematch ? [] : (r.suddenDeathContenders || []);
+
+      const eligible = players.filter(
+        x => !x.disqualified && (!nextSuddenDeath || nextContenders.includes(x.id))
+      );
+      if (eligible.length === 0) {
+        await updateDoc(roomDoc(currentRoomCode), {
+          status: 'finished',
+          winnerId: null,
+          lastEvent: {
+            key: String(Date.now()),
+            sound: 'wrong',
+            text: nextSuddenDeath ? 'サドンデス対象者が全員失格…' : '全員失格のためゲーム終了'
+          },
+          updatedAt: Date.now()
+        });
+        return;
+      }
+
       const q = pickNextQuestion(allQuestions, r.questionId, r.questionName);
       const choices = buildChoices(q, allQuestions).map(x => ({
         id: x.id, name: x.name, isCorrect: x.id === q.id
@@ -1367,14 +1387,13 @@
         activeBuzzIndex: 0,
         attemptedIds: [],
         roundNumber: isRematch ? 1 : (r.roundNumber || 0) + 1,
-        suddenDeath: isRematch ? false : !!r.suddenDeath,
-        suddenDeathContenders: isRematch ? [] : (r.suddenDeathContenders || []),
+        suddenDeath: nextSuddenDeath,
+        suddenDeathContenders: nextContenders,
         winnerId: null,
         lastEvent: { key: String(Date.now()), text: '早押しスタート！' },
         updatedAt: Date.now()
       });
     }
-
     // トランザクション早押し登録（最大3名）
     async function tryBuzz(playerId) {
       if (!currentRoomCode || !roomData) return;
@@ -1471,9 +1490,30 @@
             if (tp.mistakes >= 5) tp.disqualified = true;
             const attempted = [...new Set([...r.attemptedIds, playerId])];
             const nextIdx = r.activeBuzzIndex + 1;
-            const remainingEligible = players.filter(
-              x => !x.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(x.id)) && !attempted.includes(x.id)
-            ).length;
+            const eligiblePlayers = players.filter(
+              x => !x.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(x.id))
+            );
+            const remainingEligible = eligiblePlayers.filter(x => !attempted.includes(x.id)).length;
+
+            // 解答可能なプレイヤーが0人（全員失格）になったら即ゲーム終了
+            if (eligiblePlayers.length === 0) {
+              tx.update(ref, {
+                players,
+                attemptedIds: attempted,
+                activeBuzzIndex: nextIdx,
+                status: 'finished',
+                winnerId: null,
+                lastEvent: {
+                  key: String(Date.now()),
+                  sound: 'wrong',
+                  float: isTimeout ? 'TIME UP!' : '全員失格!',
+                  color: '#ff2e97',
+                  text: r.suddenDeath ? 'サドンデス対象者が全員失格…' : '全員失格のためゲーム終了'
+                },
+                updatedAt: Date.now()
+              });
+              return;
+            }
 
             if (nextIdx >= 3 || remainingEligible === 0) {
               tx.update(ref, {
@@ -1652,15 +1692,27 @@
     }
 
     function renderMultiResult(r) {
-      Sound.fanfare();
-      launchConfetti();
+      const hasWinner = !!r.winnerId;
+      if (hasWinner) {
+        Sound.fanfare();
+        launchConfetti();
+      }
       const sorted = [...r.players].sort((a, b) => a.disqualified !== b.disqualified ? (a.disqualified ? 1 : -1) : b.score - a.score);
-      const win = sorted[0];
-      el('res-winner-name').textContent = `${win?.name || ''} 優勝！`;
+      const win = hasWinner ? (r.players.find(p => p.id === r.winnerId) || sorted[0]) : null;
+
+      el('res-icon').textContent = hasWinner ? '👑' : '😵';
+      el('res-subtitle').textContent = hasWinner ? 'CHAMPION' : 'GAME OVER';
+      el('res-subtitle').className = hasWinner
+        ? 'text-[11px] font-black tracking-widest text-neon-gold'
+        : 'text-[11px] font-black tracking-widest text-rose-400';
+      el('res-winner-name').textContent = hasWinner
+        ? `${win?.name || ''} 優勝！`
+        : (r.suddenDeath ? 'サドンデス全員失格' : '全員失格（勝者なし）');
+
       el('res-standings').innerHTML = sorted.map((p, i) => `
         <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/5 border border-white/15">
           <div class="flex items-center gap-2.5">
-            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${i === 0 ? 'bg-neon-gold text-black' : 'bg-white/15 text-white'}">${i + 1}</span>
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${hasWinner && i === 0 ? 'bg-neon-gold text-black' : 'bg-white/15 text-white'}">${i + 1}</span>
             <div>
               <div class="text-sm font-black text-white">${esc(p.name)} ${p.disqualified ? '<span class="text-rose-400 text-[10px]">(失格)</span>' : ''}</div>
               <div class="text-[10px] font-bold text-slate-400">誤答 ${p.mistakes}/5</div>
