@@ -745,6 +745,23 @@
     const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+    const normalizeName = (s) => String(s || '').trim();
+    const countUniqueNames = (list) => new Set(list.map(x => normalizeName(x.name))).size;
+
+    // 正解と同じ名前を除外し、不正解どうしも名前が重複しない4択を作る
+    function buildChoices(correctQ, pool) {
+      const usedNames = new Set([normalizeName(correctQ.name)]);
+      const distractors = [];
+      for (const item of shuffle(pool)) {
+        const key = normalizeName(item.name);
+        if (!key || usedNames.has(key)) continue;
+        usedNames.add(key);
+        distractors.push(item);
+        if (distractors.length >= 3) break;
+      }
+      return shuffle([correctQ, ...distractors]);
+    }
+    
     function getNickname() {
       const inp = el('input-nickname').value.trim();
       const saved = sessionStorage.getItem('shion_nick') || '';
@@ -895,7 +912,11 @@
       grid.querySelectorAll('.btn-del-q').forEach(btn => {
         btn.addEventListener('click', async () => {
           if (!isOnline) { toast('オフライン時は削除できません', 'error'); return; }
-          if (allQuestions.length <= 4) { toast('最低4問必要です', 'error'); return; }
+          const remaining = allQuestions.filter(q => q.id !== btn.dataset.qid);
+          if (countUniqueNames(allQuestions) >= 4 && countUniqueNames(remaining) < 4) {
+            toast('名前の異なる問題が4種類以上残るようにしてください', 'error');
+            return;
+          }
           try {
             await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'questions', btn.dataset.qid));
             toast('問題を削除しました', 'ok');
@@ -993,7 +1014,7 @@
     const solo = { score: 0, combo: 0, maxCombo: 0, misses: 0, qNum: 0, currentQ: null, locked: false, lastId: null };
 
     function startSolo() {
-      if (allQuestions.length < 4) { toast('問題が4問以上必要です', 'error'); return; }
+      if (countUniqueNames(allQuestions) < 4) { toast('名前の異なる問題が4種類以上必要です', 'error'); return; }
       Sound.click();
       Object.assign(solo, { score: 0, combo: 0, maxCombo: 0, misses: 0, qNum: 0, locked: false, lastId: null });
       el('solo-save-form').classList.remove('hidden');
@@ -1016,7 +1037,7 @@
       solo.currentQ = q; solo.lastId = q.id;
       el('solo-img').src = q.imageData;
 
-      const choices = shuffle([q, ...shuffle(allQuestions.filter(x => x.id !== q.id)).slice(0, 3)]);
+      const choices = buildChoices(q, allQuestions);
       el('solo-choices').innerHTML = choices.map((c, i) => `
         <button data-ok="${c.id === q.id}" class="solo-c arcade-btn rounded-2xl px-4 py-3.5 min-h-[54px] bg-white/10 border-2 border-white/20 text-left font-black text-sm text-white flex items-center gap-2.5">
           <span class="w-6 h-6 rounded-md bg-neon-cyan/20 text-neon-cyan flex items-center justify-center text-xs shrink-0">${i + 1}</span>
@@ -1092,7 +1113,7 @@
 
     async function createRoom() {
       if (!isOnline) { toast('オンライン接続が必要です', 'error'); return; }
-      if (allQuestions.length < 4) { toast('問題が4問以上必要です', 'error'); return; }
+      if (countUniqueNames(allQuestions) < 4) { toast('名前の異なる問題が4種類以上必要です', 'error'); return; }
       const code = makeRoomCode();
       const nick = getNickname();
       try {
@@ -1237,12 +1258,13 @@
 
     async function startNewRound(r, isRematch = false) {
       if (!isHost()) return;
+      if (countUniqueNames(allQuestions) < 4) { toast('名前の異なる問題が4種類以上必要です', 'error'); return; }
       clearTimers();
       let players = isRematch
         ? r.players.map(p => ({ ...p, score: 0, mistakes: 0, disqualified: false }))
         : [...r.players];
       const q = allQuestions[Math.floor(Math.random() * allQuestions.length)];
-      const choices = shuffle([q, ...shuffle(allQuestions.filter(x => x.id !== q.id)).slice(0, 3)]).map(x => ({
+      const choices = buildChoices(q, allQuestions).map(x => ({
         id: x.id, name: x.name, isCorrect: x.id === q.id
       }));
       await updateDoc(roomDoc(currentRoomCode), {
