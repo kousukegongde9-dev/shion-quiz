@@ -622,18 +622,7 @@
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
 
-    const PRESET_QUESTIONS = [
-      { id: 'preset_1', name: '2019年夏・海でスイカ', imageData: makeShionSvg({ bg1: '#0093E9', bg2: '#80D0C7', accent: '#ffe066', tag: '2019 SUMMER', e1: '🍉', e2: '🏖️', wear: '#ff6b6b' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_2', name: '2020年冬・雪だるま', imageData: makeShionSvg({ bg1: '#1e3c72', bg2: '#89f7fe', accent: '#fff', tag: '2020 WINTER', e1: '☃️', e2: '❄️', wear: '#ff4757' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_3', name: '2021年春・お花見', imageData: makeShionSvg({ bg1: '#ff9a9e', bg2: '#fecfef', accent: '#ff5e9c', tag: '2021 SPRING', e1: '🌸', e2: '🍡', wear: '#ffeaa7' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_4', name: '2022年秋・紅葉キャンプ', imageData: makeShionSvg({ bg1: '#b24592', bg2: '#f15f79', accent: '#ffbe0b', tag: '2022 AUTUMN', e1: '🍁', e2: '⛺', wear: '#e67e22' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_5', name: '2023年春・入学式', imageData: makeShionSvg({ bg1: '#3a7bd5', bg2: '#e0c3fc', accent: '#ffd700', tag: '2023 APRIL', e1: '🎓', e2: '🏫', wear: '#1e272e' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_6', name: '2024年夏・花火大会', imageData: makeShionSvg({ bg1: '#0f0c29', bg2: '#302b63', accent: '#ff2e97', tag: '2024 NIGHT', e1: '🎆', e2: '👘', wear: '#ff2e97' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_7', name: '2025年冬・クリスマス', imageData: makeShionSvg({ bg1: '#134e5e', bg2: '#71b280', accent: '#ff4757', tag: '2025 XMAS', e1: '🎄', e2: '🎁', wear: '#e74c3c' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_8', name: '2026年春・カフェ巡り', imageData: makeShionSvg({ bg1: '#432818', bg2: '#99582a', accent: '#ffe6a7', tag: '2026 CAFE', e1: '☕', e2: '🥐', wear: '#d4a373' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_9', name: '2024年秋・ハロウィン', imageData: makeShionSvg({ bg1: '#240046', bg2: '#ff6d00', accent: '#ff9e00', tag: '2024 OCT', e1: '🎃', e2: '🦇', wear: '#7b2cbf' }), isPreset: true, authorName: '公式' },
-      { id: 'preset_10', name: '2025年夏・フェス参戦', imageData: makeShionSvg({ bg1: '#00f2ff', bg2: '#ff2e97', accent: '#ffff00', tag: '2025 LIVE', e1: '🎤', e2: '🎸', wear: '#111827' }), isPreset: true, authorName: '公式' },
-    ];
+    const PRESET_QUESTIONS = [];
 
     // =========================================================================
     // 2. サウンド（iOS Safari対応 Web Audio API）
