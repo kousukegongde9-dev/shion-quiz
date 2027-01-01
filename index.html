@@ -292,6 +292,18 @@
           <span class="text-xl font-black">›</span>
         </button>
 
+        <!-- 1対1 クイックマッチ -->
+        <button id="btn-quickmatch-1v1" class="arcade-btn btn-gold w-full rounded-2xl px-4 py-4 flex items-center justify-between min-h-[76px]">
+          <div class="flex items-center gap-3 text-left">
+            <span class="text-3xl">⚔️</span>
+            <div>
+              <div class="text-lg font-black leading-tight">1対1 クイックマッチ</div>
+              <div class="text-[11px] font-extrabold opacity-80">50pt先取 / 正解+10pt・ペナルティなし / 5回誤答で失格</div>
+            </div>
+          </div>
+          <span class="text-xl font-black">›</span>
+        </button>
+        
         <!-- みんなで早押し（部屋をつくる / 部屋に入る） -->
         <div class="glass-card glass-pink rounded-3xl p-4 space-y-3">
           <div class="flex items-center justify-between">
@@ -431,6 +443,24 @@
         </div>
       </section>
 
+      <!-- ================= 4.5. 1対1 クイックマッチ待機画面 ================= -->
+      <section id="screen-quickmatch" class="screen space-y-4">
+        <div class="glass-card glass-gold rounded-3xl p-6 text-center space-y-4">
+          <div class="text-5xl animate-pulse">⚔️</div>
+          <h2 id="qm-status-title" class="text-xl font-black text-white">対戦相手を探しています…</h2>
+          <p id="qm-status-sub" class="text-xs font-bold text-slate-300">
+            誰かが「1対1 クイックマッチ」を押すと自動で始まります
+          </p>
+          <div class="bg-black/40 rounded-2xl p-3 border border-white/10 text-xs font-bold space-y-1">
+            <div class="text-neon-gold">経過時間：<span id="qm-elapsed" class="tabular-nums">0:00</span></div>
+            <div class="text-[11px] text-slate-300">50pt先取 / 正解+10pt / ペナルティなし / 5回誤答で失格 / 1問7秒</div>
+          </div>
+          <button id="btn-qm-cancel" class="arcade-btn bg-rose-500/25 border border-rose-400/60 text-rose-100 w-full py-3.5 rounded-xl font-black text-sm min-h-[52px]">
+            キャンセルして戻る
+          </button>
+        </div>
+      </section>
+      
       <!-- ================= 5. リアルタイム早押し対戦画面 ================= -->
       <section id="screen-multi" class="screen space-y-2">
         <!-- サドンデス警告 -->
@@ -485,6 +515,8 @@
           <div class="grid grid-cols-2 gap-2.5 pt-2">
             <button id="btn-multi-rematch" class="arcade-btn btn-pink py-3.5 rounded-xl font-black text-sm min-h-[54px]">🔥 同じメンバーで再戦</button>
             <button id="btn-multi-back-lobby" class="arcade-btn bg-white/10 border border-white/20 py-3.5 rounded-xl font-black text-sm text-white min-h-[54px]">🏠 ロビーへ戻る</button>
+            <button id="btn-qm-next" class="hidden arcade-btn btn-gold py-3.5 rounded-xl font-black text-sm min-h-[54px]">⚔️ 次の相手を探す</button>
+            <button id="btn-qm-home" class="hidden arcade-btn bg-white/10 border border-white/20 py-3.5 rounded-xl font-black text-sm text-white min-h-[54px]">🏠 ホームへ戻る</button>
           </div>
         </div>
       </section>
@@ -690,6 +722,7 @@
     const colRankings = () => collection(db, 'artifacts', appId, 'public', 'data', 'rankings');
     const colRooms = () => collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
     const roomDoc = (code) => doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+    const mmDoc = () => doc(db, 'artifacts', appId, 'public', 'data', 'matchmaking', '1v1');
 
     async function initFirebase() {
       try {
@@ -746,6 +779,11 @@
     let multiTimerKey = '';
     let multiDeadline = 0;
     let lastEventKey = '';
+    let qmHeartbeatId = null;
+    let qmElapsedId = null;
+    let qmStartMs = 0;
+    let qmStarting = false;
+    let qmCancelling = false;
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1255,11 +1293,186 @@
       }
     }
 
+    const isWaitingQuickMatch = () =>
+      !!(roomData && roomData.mode === '1v1' && roomData.status === 'waiting' && roomData.players.length === 1);
+
+    function stopQmTimers() {
+      if (qmHeartbeatId) { clearInterval(qmHeartbeatId); qmHeartbeatId = null; }
+      if (qmElapsedId) { clearInterval(qmElapsedId); qmElapsedId = null; }
+    }
+
+    function startQmTimers(code) {
+      stopQmTimers();
+      qmStartMs = Date.now();
+      el('qm-elapsed').textContent = '0:00';
+      qmElapsedId = setInterval(() => {
+        const sec = Math.floor((Date.now() - qmStartMs) / 1000);
+        const m = Math.floor(sec / 60);
+        const s = String(sec % 60).padStart(2, '0');
+        el('qm-elapsed').textContent = `${m}:${s}`;
+      }, 1000);
+
+      // 待機中の生存時刻を更新（20秒ごと。閉じられた古い待機を60秒で自動失効させるため）
+      qmHeartbeatId = setInterval(async () => {
+        if (!isOnline || !currentUser || currentRoomCode !== code) {
+          stopQmTimers();
+          return;
+        }
+        try {
+          await runTransaction(db, async (tx) => {
+            const mRef = mmDoc();
+            const mSnap = await tx.get(mRef);
+            if (!mSnap.exists()) return;
+            const mm = mSnap.data();
+            if (mm.roomCode === code && mm.hostId === currentUser.uid) {
+              tx.update(mRef, { updatedAt: Date.now() });
+            }
+          });
+        } catch (e) {}
+      }, 20000);
+    }
+
+    async function startQuickMatch1v1() {
+      if (!isOnline || !currentUser) { toast('オンライン接続が必要です', 'error'); return; }
+      if (countUniqueNames(allQuestions) < 4) { toast('名前の異なる問題が4種類以上必要です', 'error'); return; }
+
+      const btn = el('btn-quickmatch-1v1');
+      if (btn) btn.disabled = true;
+      const nick = getNickname();
+      const candidateCode = makeRoomCode();
+      const STALE_MS = 60000;
+
+      try {
+        const result = await runTransaction(db, async (tx) => {
+          const mRef = mmDoc();
+          const mSnap = await tx.get(mRef);
+          const mm = mSnap.exists() ? mSnap.data() : null;
+          const now = Date.now();
+
+          let joinRef = null;
+          let joinSnap = null;
+          if (
+            mm &&
+            mm.roomCode &&
+            mm.roomCode.length === 4 &&
+            mm.hostId &&
+            mm.hostId !== currentUser.uid &&
+            now - (mm.updatedAt || 0) < STALE_MS
+          ) {
+            joinRef = roomDoc(mm.roomCode);
+            joinSnap = await tx.get(joinRef);
+          }
+
+          // 待機中の相手が見つかれば参加して待機キューを空にする
+          if (joinSnap && joinSnap.exists()) {
+            const room = joinSnap.data();
+            if (room.mode === '1v1' && room.status === 'waiting' && room.players.length === 1) {
+              const nextPlayers = [
+                ...room.players,
+                {
+                  id: currentUser.uid, name: nick, score: 0, mistakes: 0,
+                  disqualified: false, isCpu: false, isHost: false, cpuDiff: null
+                }
+              ];
+              tx.update(joinRef, { players: nextPlayers, updatedAt: now });
+              tx.set(mRef, { roomCode: '', hostId: '', updatedAt: now });
+              return { action: 'joined', code: mm.roomCode };
+            }
+          }
+
+          // 待機中の相手がいなければ自分用の1v1部屋を作って待機する
+          const newRef = roomDoc(candidateCode);
+          const newSnap = await tx.get(newRef);
+          if (newSnap.exists()) throw new Error('RETRY_CODE');
+
+          tx.set(newRef, {
+            hostId: currentUser.uid,
+            mode: '1v1',
+            status: 'waiting',
+            players: [{
+              id: currentUser.uid, name: nick, score: 0, mistakes: 0,
+              disqualified: false, isCpu: false, isHost: true, cpuDiff: null
+            }],
+            questionId: '',
+            choices: [],
+            buzzQueue: [],
+            activeBuzzIndex: 0,
+            attemptedIds: [],
+            roundNumber: 0,
+            suddenDeath: false,
+            suddenDeathContenders: [],
+            winnerId: null,
+            lastEvent: { key: String(now), text: '' },
+            updatedAt: now,
+            createdAt: now
+          });
+          tx.set(mRef, { roomCode: candidateCode, hostId: currentUser.uid, updatedAt: now });
+          return { action: 'waiting', code: candidateCode };
+        });
+
+        enterRoom(result.code);
+        if (result.action === 'joined') {
+          Sound.correct();
+          toast('マッチング成立！', 'ok');
+        } else {
+          Sound.click();
+          startQmTimers(result.code);
+        }
+      } catch (e) {
+        if (e && e.message === 'RETRY_CODE') {
+          if (btn) btn.disabled = false;
+          return startQuickMatch1v1();
+        }
+        console.warn('quickmatch err', e);
+        toast('マッチングに失敗しました（Firestoreルール設定も確認してください）', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function cancelQuickMatch(targetScreen = 'home') {
+      const code = currentRoomCode;
+      stopQmTimers();
+      qmCancelling = true;
+      let deleted = true;
+      if (isOnline && currentUser && code) {
+        try {
+          deleted = await runTransaction(db, async (tx) => {
+            const mRef = mmDoc();
+            const rRef = roomDoc(code);
+            const [mSnap, rSnap] = await Promise.all([tx.get(mRef), tx.get(rRef)]);
+            const room = rSnap.exists() ? rSnap.data() : null;
+            const mm = mSnap.exists() ? mSnap.data() : null;
+            if (room && room.mode === '1v1' && room.status === 'waiting' && room.players.length === 1 && room.hostId === currentUser.uid) {
+              if (mm && mm.roomCode === code && mm.hostId === currentUser.uid) {
+                tx.set(mRef, { roomCode: '', hostId: '', updatedAt: Date.now() });
+              }
+              tx.delete(rRef);
+              return true;
+            }
+            return false;
+          });
+        } catch (e) {
+          console.warn('cancel qm err', e);
+        }
+      }
+      qmCancelling = false;
+      if (deleted) {
+        leaveRoom(false);
+        if (targetScreen !== 'home') showScreen(targetScreen);
+      }
+    }
+    
     function enterRoom(code) {
       currentRoomCode = code;
       if (unsubRoom) unsubRoom();
       unsubRoom = onSnapshot(roomDoc(code), (snap) => {
-        if (!snap.exists()) { leaveRoom(false); toast('部屋が解散されました', 'info'); return; }
+        if (!snap.exists()) {
+          const wasCancelling = qmCancelling;
+          leaveRoom(false);
+          if (!wasCancelling) toast('部屋が解散されました', 'info');
+          return;
+        }
         roomData = snap.data();
         handleRoomUpdate(roomData);
       }, (err) => toast('同期エラーが発生しました', 'error'));
@@ -1272,6 +1485,8 @@
 
     function leaveRoom(confirmStop = true) {
       clearTimers();
+      stopQmTimers();
+      qmStarting = false;
       if (unsubRoom) { unsubRoom(); unsubRoom = null; }
       currentRoomCode = null;
       roomData = null;
@@ -1295,13 +1510,38 @@
 
       if (r.status === 'waiting') {
         clearTimers();
-        renderLobby(r);
-        showScreen('lobby');
+        if (r.mode === '1v1') {
+          if (r.players.length >= 2) {
+            stopQmTimers();
+            el('qm-status-title').textContent = 'マッチング成立！';
+            el('qm-status-sub').textContent = `${esc(r.players[0]?.name || '')} vs ${esc(r.players[1]?.name || '')} で開始します…`;
+            showScreen('quickmatch');
+            if (isHost() && !qmStarting) {
+              qmStarting = true;
+              setTimeout(() => {
+                if (roomData && roomData.mode === '1v1' && roomData.status === 'waiting' && roomData.players.length >= 2) {
+                  startNewRound(roomData, true);
+                }
+              }, 700);
+            }
+          } else {
+            el('qm-status-title').textContent = '対戦相手を探しています…';
+            el('qm-status-sub').textContent = '誰かが「1対1 クイックマッチ」を押すと自動で始まります';
+            showScreen('quickmatch');
+          }
+        } else {
+          renderLobby(r);
+          showScreen('lobby');
+        }
       } else if (r.status === 'finished') {
         clearTimers();
+        stopQmTimers();
+        qmStarting = false;
         renderMultiResult(r);
         showScreen('multi-result');
       } else {
+        stopQmTimers();
+        qmStarting = false;
         renderMultiGame(r);
         showScreen('multi');
       }
@@ -1418,7 +1658,8 @@
           if (!p || p.disqualified) return;
           if (r.suddenDeath && !r.suddenDeathContenders.includes(playerId)) return;
           if (r.buzzQueue.includes(playerId) || r.attemptedIds.includes(playerId)) return;
-          if (r.buzzQueue.length >= 3) return;
+          const maxBuzz = r.mode === '1v1' ? 2 : 3;
+          if (r.buzzQueue.length >= maxBuzz) return;
 
           const newQ = [...r.buzzQueue, playerId];
           const nextStatus = 'answering';
@@ -1447,12 +1688,15 @@
 
           const p = r.players.find(x => x.id === playerId);
           const choice = r.choices.find(c => c.id === choiceId);
+          const is1v1 = r.mode === '1v1';
+          const targetScore = is1v1 ? 50 : 80;
+          const maxBuzz = is1v1 ? 2 : 3;
           const isFirst = r.activeBuzzIndex === 0;
           const players = r.players.map(x => ({ ...x }));
           const tp = players.find(x => x.id === playerId);
 
           if (choice && choice.isCorrect) {
-            const pts = isFirst ? 20 : 10;
+            const pts = is1v1 ? 10 : (isFirst ? 20 : 10);
             tp.score += pts;
 
             // 勝利判定（サドンデス含む）
@@ -1466,13 +1710,13 @@
               });
               return;
             }
-            const reached = players.filter(x => !x.disqualified && x.score >= 80);
+            const reached = players.filter(x => !x.disqualified && x.score >= targetScore);
             if (reached.length === 1) {
               tx.update(ref, {
                 players,
                 status: 'finished',
                 winnerId: reached[0].id,
-                lastEvent: { key: String(Date.now()), sound: 'correct', float: `+${pts}pt!`, color: '#ffd700', text: `${reached[0].name} 優勝！` },
+                lastEvent: { key: String(Date.now()), sound: 'correct', float: `+${pts}pt!`, color: '#ffd700', text: is1v1 ? `${reached[0].name} 勝利！` : `${reached[0].name} 優勝！` },
                 updatedAt: Date.now()
               });
             } else if (reached.length >= 2) {
@@ -1494,7 +1738,7 @@
             }
           } else {
             const isTimeout = choiceId === '__timeout__';
-            const pen = isFirst ? -20 : -10;
+            const pen = is1v1 ? 0 : (isFirst ? -20 : -10);
             tp.score += pen;
             tp.mistakes = (tp.mistakes || 0) + 1;
             if (tp.mistakes >= 5) tp.disqualified = true;
@@ -1505,6 +1749,8 @@
             );
             const remainingEligible = eligiblePlayers.filter(x => !attempted.includes(x.id)).length;
             const targetCount = r.suddenDeath ? (r.suddenDeathContenders || []).length : players.length;
+            const missFloat = isTimeout ? 'TIME UP!' : (is1v1 ? 'MISS!' : `${pen}pt`);
+            const missDetail = is1v1 ? `誤答 ${tp.mistakes}/5` : `${pen}pt`;
 
             // 1. 解答可能なプレイヤーが0人（全員失格）になったら即終了
             if (eligiblePlayers.length === 0) {
@@ -1526,7 +1772,7 @@
               return;
             }
 
-            // 2. 他のプレイヤーが失格して残り1人だけになったら即優勝で終了
+            // 2. 他のプレイヤーが失格して残り1人だけになったら即優勝・勝利で終了
             if (eligiblePlayers.length === 1 && targetCount >= 2) {
               const soleWinner = eligiblePlayers[0];
               tx.update(ref, {
@@ -1537,22 +1783,22 @@
                 winnerId: soleWinner.id,
                 lastEvent: {
                   key: String(Date.now()),
-                  float: '優勝決定！',
+                  float: is1v1 ? '勝利決定！' : '優勝決定！',
                   color: '#ffd700',
-                  text: `他プレイヤー失格のため ${soleWinner.name} 優勝！`
+                  text: is1v1 ? `相手が失格のため ${soleWinner.name} 勝利！` : `他プレイヤー失格のため ${soleWinner.name} 優勝！`
                 },
                 updatedAt: Date.now()
               });
               return;
             }
 
-            if (nextIdx >= 3 || remainingEligible === 0) {
+            if (nextIdx >= maxBuzz || remainingEligible === 0) {
               tx.update(ref, {
                 players,
                 attemptedIds: attempted,
                 activeBuzzIndex: nextIdx,
                 status: 'reveal',
-                lastEvent: { key: String(Date.now()), sound: 'wrong', float: isTimeout ? 'TIME UP!' : `${pen}pt`, color: '#ff2e97', text: isTimeout ? `${p.name} 時間切れ…` : `全員不正解…` },
+                lastEvent: { key: String(Date.now()), sound: 'wrong', float: missFloat, color: '#ff2e97', text: isTimeout ? `${p.name} 時間切れ…` : '全員不正解…' },
                 updatedAt: Date.now()
               });
             } else {
@@ -1561,7 +1807,7 @@
                 attemptedIds: attempted,
                 activeBuzzIndex: nextIdx,
                 status: r.buzzQueue[nextIdx] ? 'answering' : 'buzzer',
-                lastEvent: { key: String(Date.now()), sound: 'wrong', float: isTimeout ? 'TIME UP!' : `${pen}pt`, color: '#ff2e97', text: `${p.name} ${isTimeout ? '時間切れ' : '不正解'} (${pen}pt)` },
+                lastEvent: { key: String(Date.now()), sound: 'wrong', float: missFloat, color: '#ff2e97', text: `${p.name} ${isTimeout ? '時間切れ' : '不正解'} (${missDetail})` },
                 updatedAt: Date.now()
               });
             }
@@ -1621,7 +1867,7 @@
     function renderMultiGame(r) {
       el('sd-banner').classList.toggle('hidden', !r.suddenDeath);
       el('multi-arena').classList.toggle('sudden-active', !!r.suddenDeath);
-      el('multi-q-badge').textContent = r.suddenDeath ? `SD Q.${r.roundNumber}` : `Q.${r.roundNumber}`;
+      el('multi-q-badge').textContent = r.suddenDeath ? \SD Q.${r.roundNumber}` : (r.mode === '1v1' ? `1v1 Q.${r.roundNumber} (50pt)` : `Q.${r.roundNumber}`);`
       el('multi-img').src = r.questionImage || '';
 
       const colors = ['#00f2ff', '#ff2e97', '#ffd700', '#22c55e'];
@@ -1651,7 +1897,7 @@
 
       // 自分の状態 & 早押しボタン
       const eligible = myP && !myP.disqualified && (!r.suddenDeath || r.suddenDeathContenders.includes(myP.id));
-      const canBuzz = eligible && (r.status === 'buzzer' || r.status === 'answering') && !r.buzzQueue.includes(myP.id) && !r.attemptedIds.includes(myP.id) && r.buzzQueue.length < 3;
+      const maxBuzz = r.mode === '1v1' ? 2 : 3; const canBuzz = eligible && (r.status === 'buzzer' || r.status === 'answering') && !r.buzzQueue.includes(myP.id) && !r.attemptedIds.includes(myP.id) && r.buzzQueue.length < maxBuzz;
       const buzBtn = el('btn-giant-buzzer');
       buzBtn.disabled = !canBuzz;
       buzBtn.textContent = !eligible ? (myP?.disqualified ? '失格（参加不可）' : 'サドンデス観戦中')
@@ -1694,7 +1940,7 @@
       // ホストのCPU自動制御 & 進行タイマー
       if (isHost()) {
         clearTimers();
-        if (r.status === 'buzzer' || (r.status === 'answering' && r.buzzQueue.length < 3)) {
+        if (r.status === 'buzzer' || (r.status === 'answering' && r.buzzQueue.length < maxBuzz)) {
           r.players.forEach(p => {
             if (!p.isCpu || p.disqualified) return;
             if (r.suddenDeath && !r.suddenDeathContenders.includes(p.id)) return;
@@ -1737,18 +1983,19 @@
       const isSurvivalWin = hasWinner && eligibleCount === 1 && targetCount >= 2;
 
       if (el('res-icon')) el('res-icon').textContent = hasWinner ? '👑' : '😵';
+      const is1v1 = r.mode === '1v1';
       if (el('res-subtitle')) {
         el('res-subtitle').textContent = !hasWinner
           ? 'GAME OVER'
-          : isSurvivalWin
-            ? 'CHAMPION（残り1人）'
-            : 'CHAMPION';
+          : is1v1
+            ? (isSurvivalWin ? '1v1 勝利（相手失格）' : '1v1 勝利')
+            : (isSurvivalWin ? 'CHAMPION（残り1人）' : 'CHAMPION');
         el('res-subtitle').className = hasWinner
           ? 'text-[11px] font-black tracking-widest text-neon-gold'
           : 'text-[11px] font-black tracking-widest text-rose-400';
       }
       el('res-winner-name').textContent = hasWinner
-        ? `${win?.name || ''} 優勝！`
+        ? `${win?.name || ''} ${is1v1 ? '勝利！' : '優勝！'}`
         : (r.suddenDeath ? 'サドンデス全員失格' : '全員失格（勝者なし）');
 
       el('res-standings').innerHTML = sorted.map((p, i) => `
@@ -1763,8 +2010,11 @@
           <div class="text-xl font-black text-neon-gold">${p.score}pt</div>
         </div>
       `).join('');
+      el('btn-multi-rematch').textContent = is1v1 ? '🔥 同じ相手と再戦' : '🔥 同じメンバーで再戦';
       el('btn-multi-rematch').classList.toggle('hidden', !isHost());
-      el('btn-multi-back-lobby').classList.toggle('hidden', !isHost());
+      el('btn-multi-back-lobby').classList.toggle('hidden', is1v1 || !isHost());
+      if (el('btn-qm-next')) el('btn-qm-next').classList.toggle('hidden', !is1v1);
+      if (el('btn-qm-home')) el('btn-qm-home').classList.toggle('hidden', !is1v1);
     }
 
     // =========================================================================
@@ -1782,20 +2032,32 @@
       if (Sound.enabled) Sound.click();
     });
 
-    el('hdr-home-btn').addEventListener('click', () => { Sound.click(); if (currentRoomCode) leaveRoom(); else showScreen('home'); });
+    el('hdr-home-btn').addEventListener('click', () => {
+      Sound.click();
+      if (isWaitingQuickMatch()) cancelQuickMatch('home');
+      else if (currentRoomCode) leaveRoom();
+      else showScreen('home');
+    });
     el('btn-leave-room').addEventListener('click', () => { Sound.click(); leaveRoom(); });
 
     document.querySelectorAll('.nav-btn').forEach(b => {
       b.addEventListener('click', () => {
         Sound.click();
+        if (isWaitingQuickMatch()) {
+          cancelQuickMatch(b.dataset.tab);
+          return;
+        }
         if (currentRoomCode) leaveRoom();
         showScreen(b.dataset.tab);
       });
     });
-
     el('btn-start-solo').addEventListener('click', startSolo);
     el('btn-solo-retry').addEventListener('click', startSolo);
     el('btn-solo-to-rank').addEventListener('click', () => showScreen('ranking'));
+    el('btn-quickmatch-1v1').addEventListener('click', startQuickMatch1v1);
+    el('btn-qm-cancel').addEventListener('click', () => cancelQuickMatch('home'));
+    el('btn-qm-next').addEventListener('click', () => { leaveRoom(false); startQuickMatch1v1(); });
+    el('btn-qm-home').addEventListener('click', () => leaveRoom(false));
     el('btn-create-room').addEventListener('click', createRoom);
     el('btn-join-room').addEventListener('click', () => joinRoom(el('input-room-code').value));
 
