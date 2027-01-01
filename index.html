@@ -1514,7 +1514,7 @@
           if (r.players.length >= 2) {
             stopQmTimers();
             el('qm-status-title').textContent = 'マッチング成立！';
-            el('qm-status-sub').textContent = `${esc(r.players[0]?.name || '')} vs ${esc(r.players[1]?.name || '')} で開始します…`;
+            el('qm-status-sub').textContent = `${r.players[0]?.name || ''} vs ${r.players[1]?.name || ''} で開始します…`;
             showScreen('quickmatch');
             if (isHost() && !qmStarting) {
               qmStarting = true;
@@ -1867,7 +1867,7 @@
     function renderMultiGame(r) {
       el('sd-banner').classList.toggle('hidden', !r.suddenDeath);
       el('multi-arena').classList.toggle('sudden-active', !!r.suddenDeath);
-      el('multi-q-badge').textContent = r.suddenDeath ? \SD Q.${r.roundNumber}` : (r.mode === '1v1' ? `1v1 Q.${r.roundNumber} (50pt)` : `Q.${r.roundNumber}`);`
+      el('multi-q-badge').textContent = r.suddenDeath ? `SD Q.${r.roundNumber}` : (r.mode === '1v1' ? `1v1 Q.${r.roundNumber} (50pt)` : `Q.${r.roundNumber}`);
       el('multi-img').src = r.questionImage || '';
 
       const colors = ['#00f2ff', '#ff2e97', '#ffd700', '#22c55e'];
