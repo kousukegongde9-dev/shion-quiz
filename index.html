@@ -769,17 +769,9 @@
     }
 
     // 直前と同じID・同じ名前の問題を除外して次の1問を選ぶ
-    function pickNextQuestion(pool, lastId = null, lastName = '') {
-      const prevName = normalizeName(lastName);
-      // 1. IDと名前の両方が直前と異なる問題から選ぶ
-      let candidates = pool.filter(
-        q => q.id !== lastId && (!prevName || normalizeName(q.name) !== prevName)
-      );
-      // 2. 条件に合う問題がない場合は、IDのみ除外して選ぶ
-      if (!candidates.length) {
-        candidates = pool.filter(q => q.id !== lastId);
-      }
-      // 3. それも空なら全体から選ぶ（問題数が極端に少ない場合の安全策）
+    // 直前と同じID（同じ画像）の問題のみを除外して次の1問を選ぶ（同じ名前の連続は許可）
+    function pickNextQuestion(pool, lastId = null) {
+      let candidates = pool.filter(q => q.id !== lastId);
       if (!candidates.length) {
         candidates = pool;
       }
